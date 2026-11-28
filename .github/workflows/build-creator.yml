@@ -2,7 +2,7 @@ name: Build Creator APK
 
 on:
   push:
-    branches: [main, master, creator-app]
+    branches: [main, master, creator-app, creator-2]
     paths: ["creator/**", ".github/workflows/build-creator.yml"]
   workflow_dispatch:
 
