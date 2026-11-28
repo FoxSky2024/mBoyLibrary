@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -87,7 +88,7 @@ fun KeychainEditor(item: Item, onBack: () -> Unit) {
                 Stack3D(slices, yaw, Modifier.size(230.dp))
                 if (fx != 0) Canvas(Modifier.size(180.dp)) { drawFx(fx, now / 1e9f, -1f) }
             }
-            Text("Arrastra para girarlo. ${if (slices.any { true }) "32 rebanadas" else ""}", style = MaterialTheme.typography.labelSmall, color = Color(0xFF9AA5B1))
+            Text("Arrastra para girarlo. 32 rebanadas.", style = MaterialTheme.typography.labelSmall, color = Color(0xFF9AA5B1))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 FxNames.forEachIndexed { i, n -> FilterChip(fx == i, { fx = i; item.fx = i; Store.save() }, { Text(n, style = MaterialTheme.typography.labelSmall) }) }
             }
@@ -150,4 +151,4 @@ fun KeychainEditor(item: Item, onBack: () -> Unit) {
     }
 }
 
-fun android.graphics.Bitmap.asImageBitmapC() = androidx.compose.ui.graphics.asImageBitmap(this)
+fun android.graphics.Bitmap.asImageBitmapC(): androidx.compose.ui.graphics.ImageBitmap = this.asImageBitmap()
