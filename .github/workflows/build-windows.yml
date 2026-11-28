@@ -2,7 +2,7 @@ name: Build Windows
 
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, desktop-win]
     paths: ["desktop/**", ".github/workflows/build-windows.yml"]
   workflow_dispatch:
 
