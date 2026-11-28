@@ -262,6 +262,7 @@ private fun DevPanel(ctx: Context) {
                         "3. Medidas: banner 1280×360 · marco de banner 800×500 (borde de 60 px) · marco de avatar 512×512 (borde de 48 px) · llavero 512×640.\n" +
                         "4. Nombre del archivo: rareza_precio_nombre.png. Rareza: comun, raro, epico o legendario. Ej.: epico_300_dragon.png\n" +
                         "5. Colócalo en app/src/main/assets/shop/banners, frames o keychains y haz push.\n" +
+                        "7. Llaveros 3D: créalos con la app mBoy Creator, exporta el ZIP y copia la carpeta keychains3d (png + json) a app/src/main/assets/shop/keychains3d.\n" +
                         "6. Llaveros: si el nombre contiene brillo, fuego, nieve, amor o burbuja, tendrá partículas.\n" +
                         "Las guías marcan la zona segura; lo que quede fuera se recorta.",
                     color = p.dim, fontSize = 12.sp, lineHeight = 17.sp,

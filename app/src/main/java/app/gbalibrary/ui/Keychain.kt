@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
@@ -190,6 +191,7 @@ private fun buildStack(src: IntArray): List<ImageBitmap> {
 
 @Composable
 private fun StackedCharm(k: ShopKeychain, yaw: Float) {
+    if (k.slices > 0) { StackedSlices(k, yaw); return }
     val dens = LocalDensity.current
     val bmp: ImageBitmap? = if (k.img.isNotEmpty()) rememberAssetImage(k.img) else remember(k.id) {
         val px = 160
@@ -226,6 +228,40 @@ private fun StackedCharm(k: ShopKeychain, yaw: Float) {
                 scale(c, cp, Offset(cx, cy))
             }) {
                 drawImage(ls[i], dstSize = dst, filterQuality = androidx.compose.ui.graphics.FilterQuality.Low)
+            }
+        }
+    }
+}
+
+/**
+ * Llavero 3D hecho con mBoy Creator: tira horizontal de rebanadas cuadradas (suelo primero). Cada rebanada se rota (yaw),
+ * se aplasta por la inclinacion y se levanta segun su altura (sprite stacking clasico).
+ */
+@Composable
+private fun StackedSlices(k: ShopKeychain, yaw: Float) {
+    val strip = rememberAssetImage(k.img)
+    val layers: List<ImageBitmap>? = remember(strip) {
+        val st = strip ?: return@remember null
+        val ab = st.asAndroidBitmap()
+        val side = ab.height
+        val n = minOf(k.slices, ab.width / side)
+        List(n) { i -> android.graphics.Bitmap.createBitmap(ab, i * side, 0, side, side).asImageBitmap() }
+    }
+    Canvas(Modifier.fillMaxSize()) {
+        val ls = layers ?: return@Canvas
+        if (ls.isEmpty()) return@Canvas
+        val pitch = Math.toRadians(52.0)
+        val squash = sin(pitch).toFloat(); val lift = cos(pitch).toFloat()
+        val side = size.width / 1.55f
+        val u = side / ls[0].height
+        val baseY = size.height * 0.5f + ls.size * u * lift * 0.5f
+        ls.forEachIndexed { i, bmp ->
+            withTransform({
+                translate(size.width / 2f, baseY - i * u * lift)
+                scale(1f, squash, Offset.Zero)
+                rotate(yaw, Offset.Zero)
+            }) {
+                drawImage(bmp, dstOffset = IntOffset((-side / 2f).roundToInt(), (-side / 2f).roundToInt()), dstSize = IntSize(side.roundToInt(), side.roundToInt()), filterQuality = androidx.compose.ui.graphics.FilterQuality.None)
             }
         }
     }
