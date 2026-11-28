@@ -1,0 +1,41 @@
+name: Build Windows
+
+on:
+  push:
+    branches: [main, master, desktop-win]
+    paths: ["desktop/**", ".github/workflows/build-windows.yml"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Build app
+        shell: bash
+        run: ./gradlew -p desktop createDistributable --no-daemon
+      - name: Download libretro cores
+        shell: pwsh
+        run: |
+          $dest = Get-ChildItem -Path desktop/build/compose/binaries/main/app -Directory | Select-Object -First 1
+          $cores = New-Item -ItemType Directory -Force -Path "$($dest.FullName)/cores"
+          foreach ($c in "mgba","melonds","fceumm","snes9x","mednafen_pce_fast","pcsx_rearmed") {
+            try {
+              Invoke-WebRequest "https://buildbot.libretro.com/nightly/windows/x86_64/latest/${c}_libretro.dll.zip" -OutFile "$c.zip"
+              Expand-Archive "$c.zip" -DestinationPath $cores.FullName -Force
+              Write-Host "Nucleo $c listo"
+            } catch { Write-Host "AVISO: no se pudo descargar el nucleo $c" }
+          }
+      - name: Zip
+        shell: pwsh
+        run: |
+          $dest = Get-ChildItem -Path desktop/build/compose/binaries/main/app -Directory | Select-Object -First 1
+          Compress-Archive -Path $dest.FullName -DestinationPath mBoyLibrary-Windows.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mBoyLibrary-Windows
+          path: mBoyLibrary-Windows.zip
