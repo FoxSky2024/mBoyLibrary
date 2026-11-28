@@ -1,3 +1,7 @@
+## 1.27.0
+- Minijuego low poly: el gato, el monstruo y los cofres ahora son modelos 3D de pocos poligonos (rasterizador propio con z-buffer, sombreado plano PS1), con animacion de patas, brazos y cola.
+- El jumpscare tambien es low poly: una cabeza 3D del monstruo con mandibula y dientes que se lanza a la camara, con tramado PS1, estatica y destellos.
+
 ## 1.26.0
 - Llaveros 3D reales hechos con mBoy Creator: la tienda carga `assets/shop/keychains3d` (tira de rebanadas + json con efecto) y los dibuja con sprite stacking, girando al tocarlos.
 - Nueva APK aparte `mBoy Creator` (carpeta creator/): editor de llaveros 3D, banners y marcos con exportacion en ZIP.

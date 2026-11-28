@@ -58,6 +58,7 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.floor
@@ -292,6 +293,10 @@ private class MgEngine(val ctx: Context, val w: Int, val h: Int, val v: Variant,
     private val playerTex = makePlayer(); private val monsterTex = makeMonster(); private val chestTex = makeChest()
     private val zbuf = FloatArray(w); private val vig = IntArray(w * h)
     val pix = IntArray(w * h)
+    private val ras = LpRaster(w, h, pix)
+    private val mesh = LpMesh()
+    private val tsx = FloatArray(3); private val tsy = FloatArray(3); private val tsd = FloatArray(3)
+    private val wxs = FloatArray(3); private val wys = FloatArray(3); private val wzs = FloatArray(3)
     private var rs = 0x2545F491
     private var camX = 0f; private var camY = 0f; private var dirX = 1f; private var dirY = 0f; private var planeX = 0f; private var planeY = 0.66f; private var invDet = 1f
     private var flick = 1f
@@ -478,6 +483,39 @@ private class MgEngine(val ctx: Context, val w: Int, val h: Int, val v: Variant,
         }
     }
 
+    /** Dibuja una malla low poly (modelo en [m]) colocada en (ox, oy) y girada [yaw], con z-buffer contra las paredes. */
+    private fun drawMesh(m: LpMesh, ox: Float, oy: Float, yaw: Float, boost: Float, fogMul: Float) {
+        val cy = cos(yaw); val sy = sin(yaw); val half = h / 2
+        for (i in 0 until m.n) {
+            var ok = true
+            for (k in 0 until 3) {
+                val lx = m.v[i * 9 + k * 3]; val ly = m.v[i * 9 + k * 3 + 1]; val lz = m.v[i * 9 + k * 3 + 2]
+                val wx = ox + lx * cy - ly * sy; val wy = oy + lx * sy + ly * cy
+                wxs[k] = wx; wys[k] = wy; wzs[k] = lz
+                val rx = wx - camX; val ry = wy - camY
+                val ty = invDet * (-planeY * rx + planeX * ry); val tx = invDet * (dirY * rx - dirX * ry)
+                if (ty < 0.15f) { ok = false; break }
+                tsx[k] = floor(w / 2f * (1f + tx / ty) + 0.5f); tsy[k] = floor(half + (h / ty) * (0.5f - lz) + 0.5f); tsd[k] = ty
+            }
+            if (!ok) continue
+            val c0 = m.c[i]
+            val col: Int
+            if ((c0 ushr 24) == 0xFE) col = rgb((c0 shr 16) and 255, (c0 shr 8) and 255, c0 and 255)
+            else {
+                val ax = wxs[1] - wxs[0]; val ay = wys[1] - wys[0]; val az = wzs[1] - wzs[0]
+                val bx = wxs[2] - wxs[0]; val by = wys[2] - wys[0]; val bz = wzs[2] - wzs[0]
+                val nx = ay * bz - az * by; val ny = az * bx - ax * bz; val nz = ax * by - ay * bx
+                val len = sqrt(nx * nx + ny * ny + nz * nz).coerceAtLeast(1e-6f)
+                val lit = 0.55f + 0.45f * abs((nx * 0.35f + ny * 0.25f + nz * 0.9f) / len)
+                val cx = (wxs[0] + wxs[1] + wxs[2]) / 3f; val cyy = (wys[0] + wys[1] + wys[2]) / 3f
+                val td = (tsd[0] + tsd[1] + tsd[2]) / 3f
+                val light = max(0.4f, lightAt((cx - px) * (cx - px) + (cyy - py) * (cyy - py))) * boost * lit
+                col = shade(c0, light, (1f - exp(-v.fogK * td)) * fogMul)
+            }
+            ras.tri(tsx[0], tsy[0], tsd[0], tsx[1], tsy[1], tsd[1], tsx[2], tsy[2], tsd[2], col, zbuf)
+        }
+    }
+
     fun render() {
         dirX = cos(ang); dirY = sin(ang)
         planeX = -dirY * 0.66f; planeY = dirX * 0.66f
@@ -550,41 +588,36 @@ private class MgEngine(val ctx: Context, val w: Int, val h: Int, val v: Variant,
                 pix[y * w + x] = shade(tx[texY * TEX + texX], light, fog)
             }
         }
-        // sprites: cofres, monstruo y jugador, del mas lejano al mas cercano
-        val kinds = ArrayList<FloatArray>() // [tipo, indice, dist2]
-        for (i in chests.indices) { val ex = chests[i][0] + 0.5f - camX; val ey = chests[i][1] + 0.5f - camY; kinds.add(floatArrayOf(0f, i.toFloat(), ex * ex + ey * ey)) }
-        if (mActive) { val ex = mX - camX; val ey = mY - camY; kinds.add(floatArrayOf(1f, 0f, ex * ex + ey * ey)) }
-        kinds.add(floatArrayOf(2f, 0f, (px - camX) * (px - camX) + (py - camY) * (py - camY)))
-        kinds.sortByDescending { it[2] }
+        // modelos low poly: cofres (con haz dorado), monstruo y gato; el z-buffer resuelve quien va delante
+        ras.clear()
         val pulse = 0.5f + 0.5f * sin(time * 3f)
-        val bob = if (stepT < 0.25f && stepT > 0f) 1 else 0
-        for (k in kinds) {
-            when (k[0].toInt()) {
-                0 -> {
-                    val c = chests[k[1].toInt()]
-                    billboard(chestTex, 16, 16, c[0] + 0.5f, c[1] + 0.5f, 0.42f, 1f + 0.4f * pulse, 0.6f, 0)
-                    // haz dorado hacia arriba, visible de cerca
-                    val sx = c[0] + 0.5f - camX; val sy = c[1] + 0.5f - camY
-                    val ty = invDet * (-planeY * sx + planeX * sy); val tx = invDet * (dirY * sx - dirX * sy)
-                    if (ty > 0.2f && ty < 9f) {
-                        val scrX = (w / 2f * (1f + tx / ty)).toInt(); val unit = (h / ty).toInt()
-                        val floorY = half + unit / 2; val top = floorY - (unit * 0.42f).toInt()
-                        val bt = top - unit
-                        val a0 = 0.3f * (1f - ty / 9f)
-                        for (xx in scrX - 1..scrX + 1) {
-                            if (xx < 0 || xx >= w || ty >= zbuf[xx]) continue
-                            for (yy in max(0, bt) until min(h, top)) {
-                                val a = a0 * (yy - bt).toFloat() / max(1, top - bt)
-                                val cc = pix[yy * w + xx]
-                                pix[yy * w + xx] = rgb(((cc shr 16) and 255) + ((255 - ((cc shr 16) and 255)) * a).toInt(), ((cc shr 8) and 255) + ((210 - ((cc shr 8) and 255)) * a).toInt(), (cc and 255) + ((90 - (cc and 255)) * a).toInt())
-                            }
-                        }
+        for (c in chests) {
+            // haz dorado hacia arriba, visible de cerca
+            val sx = c[0] + 0.5f - camX; val sy = c[1] + 0.5f - camY
+            val ty = invDet * (-planeY * sx + planeX * sy); val tx = invDet * (dirY * sx - dirX * sy)
+            if (ty > 0.2f && ty < 9f) {
+                val scrX = (w / 2f * (1f + tx / ty)).toInt(); val unit = (h / ty).toInt()
+                val floorY = half + unit / 2; val top = floorY - (unit * 0.42f).toInt()
+                val bt = top - unit
+                val a0 = 0.3f * (1f - ty / 9f)
+                for (xx in scrX - 1..scrX + 1) {
+                    if (xx < 0 || xx >= w || ty >= zbuf[xx]) continue
+                    for (yy in max(0, bt) until min(h, top)) {
+                        val a = a0 * (yy - bt).toFloat() / max(1, top - bt)
+                        val cc = pix[yy * w + xx]
+                        pix[yy * w + xx] = rgb(((cc shr 16) and 255) + ((255 - ((cc shr 16) and 255)) * a).toInt(), ((cc shr 8) and 255) + ((210 - ((cc shr 8) and 255)) * a).toInt(), (cc and 255) + ((90 - (cc and 255)) * a).toInt())
                     }
                 }
-                1 -> billboard(monsterTex, 20, 44, mX, mY, 1.25f, 1.2f, 0.55f, (sin(time * 5f) * 1.2f).toInt())
-                else -> billboard(playerTex, 16, 24, px, py, 0.62f, 1.7f, 0.1f, bob)
             }
+            mesh.clear(); LpModels.chest(mesh, pulse)
+            drawMesh(mesh, c[0] + 0.5f, c[1] + 0.5f, time * 0.8f + c[0], 1f + 0.4f * pulse, 0.6f)
         }
+        if (mActive) {
+            mesh.clear(); LpModels.monster(mesh, time, true)
+            drawMesh(mesh, mX, mY, atan2(py - mY, px - mX), 1.2f, 0.55f)
+        }
+        mesh.clear(); LpModels.cat(mesh, time, stepT != 0.35f)
+        drawMesh(mesh, px, py, ang, 1.7f, 0.1f)
         // acabado PS1: vineta, color de 15 bits con tramado ordenado y estatica cuando el monstruo esta cerca
         val thr = if (mActive && monsterDist < 8f) ((8f - monsterDist) / 8f * 22f).toInt() else 0
         for (i in 0 until w * h) {
@@ -742,30 +775,18 @@ private fun MiniGamePlay(sess: MutableIntState, onFinish: (Boolean) -> Unit) {
 /** El screamer: la cara del monstruo llena la pantalla, con sacudidas, destellos rojos y estatica. */
 @Composable
 private fun ScareOverlay(t: Float) {
+    val scene = remember { LpScare() }
     Canvas(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } }) {
         val rnd = Random((t * 60f).toInt() * 31 + 7)
-        val hh = size.height; val cx = size.width / 2f; val cy = hh * 0.52f
-        withTransform({
-            translate((rnd.nextFloat() - 0.5f) * 50f, (rnd.nextFloat() - 0.5f) * 36f)
-            scale(1f + 0.3f * min(1f, t * 3f), 1f + 0.3f * min(1f, t * 3f), Offset(cx, cy))
-        }) {
-            drawRect(Color(0xFF1C0000))
-            drawOval(Color(0xFFD9D3C9), Offset(cx - hh * 0.40f, cy - hh * 0.56f), Size(hh * 0.80f, hh * 1.12f))
-            drawOval(Color.Black, Offset(cx - hh * 0.30f, cy - hh * 0.22f), Size(hh * 0.21f, hh * 0.30f))
-            drawOval(Color.Black, Offset(cx + hh * 0.09f, cy - hh * 0.22f), Size(hh * 0.21f, hh * 0.30f))
-            drawCircle(Color(0xFFFF2A1E), hh * 0.025f, Offset(cx - hh * 0.195f, cy - hh * 0.08f))
-            drawCircle(Color(0xFFFF2A1E), hh * 0.025f, Offset(cx + hh * 0.195f, cy - hh * 0.08f))
-            val mouth = Path().apply {
-                moveTo(cx - hh * 0.26f, cy + hh * 0.22f)
-                for (i in 1..10) lineTo(cx - hh * 0.26f + hh * 0.052f * i, cy + hh * (if (i % 2 == 0) 0.22f else 0.30f))
-                lineTo(cx + hh * 0.26f, cy + hh * 0.46f); lineTo(cx - hh * 0.26f, cy + hh * 0.46f); close()
-            }
-            drawPath(mouth, Color.Black)
+        val hh = size.height
+        scene.render(t)
+        withTransform({ translate((rnd.nextFloat() - 0.5f) * 30f, (rnd.nextFloat() - 0.5f) * 22f) }) {
+            drawImage(scene.bmp.asImageBitmap(), dstSize = IntSize(size.width.toInt(), size.height.toInt()), filterQuality = androidx.compose.ui.graphics.FilterQuality.None)
         }
-        if ((t * 22f).toInt() % 2 == 0) drawRect(Color.Red.copy(alpha = 0.28f))
-        if ((t * 11f).toInt() % 3 == 0) drawRect(Color.White.copy(alpha = 0.18f))
-        repeat(260) { drawRect(Color.White.copy(alpha = 0.5f), Offset(rnd.nextFloat() * size.width, rnd.nextFloat() * hh), Size(4f, 4f)) }
-        repeat(8) { drawRect(Color.Black.copy(alpha = 0.7f), Offset(0f, rnd.nextFloat() * hh), Size(size.width, 6f + rnd.nextFloat() * 14f)) }
+        if ((t * 22f).toInt() % 2 == 0) drawRect(Color.Red.copy(alpha = 0.22f))
+        if ((t * 11f).toInt() % 3 == 0) drawRect(Color.White.copy(alpha = 0.14f))
+        repeat(180) { drawRect(Color.White.copy(alpha = 0.45f), Offset(rnd.nextFloat() * size.width, rnd.nextFloat() * hh), Size(4f, 4f)) }
+        repeat(6) { drawRect(Color.Black.copy(alpha = 0.7f), Offset(0f, rnd.nextFloat() * hh), Size(size.width, 4f + rnd.nextFloat() * 12f)) }
     }
 }
 
