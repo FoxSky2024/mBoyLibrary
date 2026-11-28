@@ -1,3 +1,7 @@
+## 1.26.0
+- Llaveros 3D reales hechos con mBoy Creator: la tienda carga `assets/shop/keychains3d` (tira de rebanadas + json con efecto) y los dibuja con sprite stacking, girando al tocarlos.
+- Nueva APK aparte `mBoy Creator` (carpeta creator/): editor de llaveros 3D, banners y marcos con exportacion en ZIP.
+
 ## 1.25.0
 - Mas cosmeticos en la tienda (+71): 14 fondos, 14 banners, 7 skins de botones, 18 marcos, 9 stickers y 16 llaveros (con particulas y sprite stacking 3D).
 

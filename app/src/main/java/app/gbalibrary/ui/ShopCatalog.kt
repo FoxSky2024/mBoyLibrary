@@ -40,7 +40,7 @@ class ShopSkin(
     val id: String, val name: String, val price: Int, val rarity: Rarity, val idle: Color, val border: Color, val glyph: Color, val active: Color?,
     val shape: Int = 0, val pattern: Int = 0, val idle2: Color? = null, val theme: String = "",
 )
-class ShopKeychain(val id: String, val name: String, val price: Int, val rarity: Rarity, val charm: Int, val c1: Color, val c2: Color, val img: String = "", val fx: Int = 0)
+class ShopKeychain(val id: String, val name: String, val price: Int, val rarity: Rarity, val charm: Int, val c1: Color, val c2: Color, val img: String = "", val fx: Int = 0, val slices: Int = 0)
 class ShopFrame(val id: String, val name: String, val price: Int, val rarity: Rarity, val kind: Int, val c1: Color, val c2: Color, val img: String = "")
 class ShopSticker(val id: String, val name: String, val price: Int, val rarity: Rarity)
 class ShopPack(val id: String, val name: String, val desc: String, val price: Int, val kinds: Set<String>, val count: Int, val color: Color)
@@ -349,6 +349,16 @@ object ShopCatalog {
             val ln = nm.lowercase()
             val fx = when { "brillo" in ln -> 1; "fuego" in ln -> 2; "nieve" in ln -> 3; "amor" in ln -> 4; "burbuja" in ln -> 5; else -> 0 }
             assetKeychains.add(ShopKeychain("as_k_" + f.substringBeforeLast('.'), nm, pr, r, 0, Color.White, Color.Gray, "shop/keychains/$f", fx))
+        }
+        // Llaveros 3D (sprite stacking) hechos con mBoy Creator: <rareza>_<precio>_<nombre>.png (tira de rebanadas) + .json
+        runCatching { am.list("shop/keychains3d") }.getOrNull().orEmpty().sorted().filter { it.endsWith(".png") }.forEach { f ->
+            val (r, pr, nm) = parseAsset("keychains3d", f) ?: return@forEach
+            val meta = runCatching {
+                org.json.JSONObject(am.open("shop/keychains3d/" + f.substringBeforeLast('.') + ".json").bufferedReader().use { it.readText() })
+            }.getOrNull()
+            val n = meta?.optInt("slices", 32) ?: 32
+            val fx = meta?.optInt("fx", 0) ?: 0
+            assetKeychains.add(ShopKeychain("as_k3_" + f.substringBeforeLast('.'), nm, pr, r, 0, Color.White, Color.Gray, "shop/keychains3d/$f", fx, n))
         }
         runCatching { am.list("shop/banners") }.getOrNull().orEmpty().sorted().forEach { f ->
             val (r, pr, nm) = parseAsset("banners", f) ?: return@forEach
