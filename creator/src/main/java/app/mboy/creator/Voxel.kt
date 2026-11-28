@@ -41,55 +41,65 @@ private fun dark(c: Int, f: Float): Int {
     return (0xFF shl 24) or (r shl 16) or (g shl 8) or b
 }
 
-/** Talla el volumen con las vistas y devuelve S rebanadas (suelo primero); cada una es S x S con fila 0 = parte trasera. */
-fun carve(v: Views, round: Boolean): List<IntArray> {
-    val uf = used(v.front); val us = used(v.side); val ut = used(v.top); val ub = used(v.back)
-    // sin ninguna vista no hay nada que tallar
-    if (!uf && !us && !ut) return List(S) { IntArray(S * S) }
+/**
+ * Voxels estilo Minecraft: solo Frente y Atras. Cada pixel del Frente se extruye hacia el centro y cada pixel de
+ * Atras hacia el otro lado; los costados salen solos. Devuelve S rebanadas (suelo primero), cada una S x S, fila 0 = arriba de la rebanada.
+ */
+fun carve(v: Views, round: Boolean, depth: Int = 8): List<IntArray> {
+    val uf = used(v.front); val ub = used(v.back)
+    if (!uf && !ub) return List(S) { IntArray(S * S) }
+    val d = depth.coerceIn(2, 28)
+    val y0 = S / 2 - d / 2; val y1 = y0 + d // y0 = cara frontal, y1-1 = cara trasera
+    val mid = y0 + d / 2
     val vol = Array(S) { Array(S) { BooleanArray(S) } } // [z][y][x]
-    for (z in 0 until S) for (y in 0 until S) for (x in 0 until S) {
+    fun fSolid(r: Int, x: Int) = if (uf) solid(v.front, r * S + x) else solid(v.back, r * S + (S - 1 - x))
+    fun bSolid(r: Int, x: Int) = if (ub) solid(v.back, r * S + (S - 1 - x)) else solid(v.front, r * S + x)
+    for (z in 0 until S) for (y in y0 until y1) for (x in 0 until S) {
         val r = S - 1 - z
-        var ok = true
-        if (uf && !solid(v.front, r * S + x)) ok = false
-        if (ok && us && !solid(v.side, r * S + y)) ok = false
-        if (ok && ut && !solid(v.top, (S - 1 - y) * S + x)) ok = false
-        // sin vista lateral ni superior se usa un grosor por defecto
-        if (ok && !us && !ut && (y < S / 2 - 6 || y > S / 2 + 5)) ok = false
-        vol[z][y][x] = ok
+        vol[z][y][x] = if (y < mid) fSolid(r, x) else bSolid(r, x)
     }
-    if (round) { // cada capa se redondea a una elipse dentro de su caja
+    if (round) {
         for (z in 0 until S) {
-            var x0 = S; var x1 = -1; var y0 = S; var y1 = -1
-            for (y in 0 until S) for (x in 0 until S) if (vol[z][y][x]) { x0 = minOf(x0, x); x1 = maxOf(x1, x); y0 = minOf(y0, y); y1 = maxOf(y1, y) }
-            if (x1 < 0) continue
-            val cx = (x0 + x1) / 2f; val cy = (y0 + y1) / 2f
-            val rx = (x1 - x0) / 2f + 0.5f; val ry = (y1 - y0) / 2f + 0.5f
+            var ax = S; var bx = -1; var ay = S; var by = -1
+            for (y in 0 until S) for (x in 0 until S) if (vol[z][y][x]) { ax = minOf(ax, x); bx = maxOf(bx, x); ay = minOf(ay, y); by = maxOf(by, y) }
+            if (bx < 0) continue
+            val cx = (ax + bx) / 2f; val cy = (ay + by) / 2f
+            val rx = (bx - ax) / 2f + 0.5f; val ry = (by - ay) / 2f + 0.5f
             for (y in 0 until S) for (x in 0 until S) if (vol[z][y][x]) {
                 val dx = (x - cx) / rx; val dy = (y - cy) / ry
                 if (dx * dx + dy * dy > 1f) vol[z][y][x] = false
             }
         }
     }
+    fun has(z: Int, y: Int, x: Int) = z in 0 until S && y in 0 until S && x in 0 until S && vol[z][y][x]
     val out = List(S) { IntArray(S * S) }
     for (z in 0 until S) for (y in 0 until S) for (x in 0 until S) {
         if (!vol[z][y][x]) continue
         val r = S - 1 - z
-        val aboveFree = z == S - 1 || !vol[z + 1][y][x]
         val fc = v.front[r * S + x]; val bc = v.back[r * S + (S - 1 - x)]
-        val tc = v.top[(S - 1 - y) * S + x]; val sc = v.side[r * S + y]
-        val col = when {
-            aboveFree && (tc ushr 24) > 127 -> tc
-            y < S / 2 && (fc ushr 24) > 127 -> fc
-            y >= S / 2 && ub && (bc ushr 24) > 127 -> bc
-            y >= S / 2 && (fc ushr 24) > 127 -> dark(fc, 0.65f)
-            (sc ushr 24) > 127 -> sc
+        var col = when {
+            y < mid && (fc ushr 24) > 127 -> fc
+            y < mid && (bc ushr 24) > 127 -> dark(bc, 0.7f)
+            y >= mid && ub && (bc ushr 24) > 127 -> bc
+            y >= mid && (fc ushr 24) > 127 -> dark(fc, 0.7f)
             (fc ushr 24) > 127 -> fc
-            (tc ushr 24) > 127 -> tc
+            (bc ushr 24) > 127 -> bc
             else -> 0xFF8A8A8A.toInt()
+        }
+        // sombreado tipo Minecraft por cubo expuesto
+        col = when {
+            !has(z + 1, y, x) -> light(col, 1.12f)
+            !has(z, y, x - 1) || !has(z, y, x + 1) -> dark(col, 0.82f)
+            else -> col
         }
         out[z][(S - 1 - y) * S + x] = col or (0xFF shl 24)
     }
     return out
+}
+
+private fun light(c: Int, f: Float): Int {
+    val r = minOf(255, ((c shr 16 and 255) * f).toInt()); val g = minOf(255, ((c shr 8 and 255) * f).toInt()); val b = minOf(255, ((c and 255) * f).toInt())
+    return (0xFF shl 24) or (r shl 16) or (g shl 8) or b
 }
 
 fun slicesToBitmaps(slices: List<IntArray>): List<android.graphics.Bitmap> =

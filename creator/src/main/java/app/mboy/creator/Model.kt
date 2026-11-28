@@ -23,7 +23,8 @@ class Item(
     var rarity: Int = 0,
     var price: Int = 50,
     var fx: Int = 0,
-    var round: Boolean = true,
+    var round: Boolean = false,
+    var depth: Int = 8,
     var views: Views = Views(),
     var frameBanner: Boolean = false,
 ) {
@@ -49,7 +50,7 @@ object Store {
             for (i in 0 until arr.length()) {
                 val o = arr.getJSONObject(i)
                 val it = Item(o.getString("id"), Kind.valueOf(o.getString("kind")), o.optString("name", "nuevo"), o.optInt("rarity"), o.optInt("price", 50),
-                    o.optInt("fx"), o.optBoolean("round", true), frameBanner = o.optBoolean("frameBanner"))
+                    o.optInt("fx"), o.optBoolean("round", false), o.optInt("depth", 8), frameBanner = o.optBoolean("frameBanner"))
                 val v = o.optJSONArray("views")
                 if (v != null && v.length() == 4) {
                     val all = it.views.all()
@@ -64,7 +65,7 @@ object Store {
         val arr = JSONArray()
         items.forEach {
             val o = JSONObject().put("id", it.id).put("kind", it.kind.name).put("name", it.name).put("rarity", it.rarity)
-                .put("price", it.price).put("fx", it.fx).put("round", it.round).put("frameBanner", it.frameBanner)
+                .put("price", it.price).put("fx", it.fx).put("round", it.round).put("depth", it.depth).put("frameBanner", it.frameBanner)
             if (it.kind == Kind.KEYCHAIN) o.put("views", JSONArray(it.views.all().map { v -> encodeInts(v) }))
             arr.put(o)
         }
@@ -101,7 +102,7 @@ object Store {
                 val base = "${it.kind.dir}/${it.fileName}"
                 when (it.kind) {
                     Kind.KEYCHAIN -> {
-                        val slices = carve(it.views, it.round)
+                        val slices = carve(it.views, it.round, it.depth)
                         put("$base.png", pngBytes(stripBitmap(slices)))
                         put("$base.json", JSONObject().put("name", it.name).put("rarity", RarityNames[it.rarity]).put("price", it.price)
                             .put("fx", it.fx).put("fxName", FxNames[it.fx]).put("slices", S).put("sliceSize", S)
