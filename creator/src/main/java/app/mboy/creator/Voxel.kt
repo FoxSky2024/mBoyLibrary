@@ -107,22 +107,29 @@ fun stripBitmap(slices: List<IntArray>): android.graphics.Bitmap {
  * Mismo render que usa la app principal para los llaveros 3D.
  */
 @Composable
-fun Stack3D(slices: List<ImageBitmap>, yaw: Float, modifier: Modifier = Modifier, pitchDeg: Float = 52f) {
+fun Stack3D(slices: List<ImageBitmap>, yaw: Float, modifier: Modifier = Modifier, pitchDeg: Float = 52f, zoom: Float = 1f) {
     Canvas(modifier) {
         if (slices.isEmpty()) return@Canvas
-        val pitch = Math.toRadians(pitchDeg.toDouble())
+        val pitch = Math.toRadians(pitchDeg.toDouble().coerceIn(-90.0, 90.0))
         val squash = sin(pitch).toFloat(); val lift = cos(pitch).toFloat()
-        val ls = size.width / 1.55f // lado de la rebanada en pantalla
+        val ls = size.width / 1.55f * zoom // lado de la rebanada en pantalla
         val u = ls / S
         val cx = size.width / 2f
         val baseY = size.height * 0.5f + slices.size * u * lift * 0.5f
-        slices.forEachIndexed { k, bmp ->
-            withTransform({
-                translate(cx, baseY - k * u * lift)
-                scale(1f, squash, Offset.Zero)
-                rotate(yaw, Offset.Zero)
-            }) {
-                drawImage(bmp, dstOffset = IntOffset((-ls / 2f).toInt(), (-ls / 2f).toInt()), dstSize = IntSize(ls.toInt(), ls.toInt()), filterQuality = FilterQuality.None)
+        // visto desde abajo (inclinacion negativa) las capas de arriba quedan delante: se dibujan al reves
+        val order = if (squash >= 0f) slices.indices else slices.indices.reversed()
+        // con poca inclinacion quedarian huecos entre rebanadas: cada una se repite en pasos intermedios
+        val m = kotlin.math.ceil(lift / maxOf(kotlin.math.abs(squash), 0.2f)).toInt().coerceIn(1, 6)
+        for (k in order) {
+            val bmp = slices[k]
+            for (j in 0 until m) {
+                withTransform({
+                    translate(cx, baseY - (k + j / m.toFloat()) * u * lift)
+                    scale(1f, squash, Offset.Zero)
+                    rotate(yaw, Offset.Zero)
+                }) {
+                    drawImage(bmp, dstOffset = IntOffset((-ls / 2f).toInt(), (-ls / 2f).toInt()), dstSize = IntSize(ls.toInt(), ls.toInt()), filterQuality = FilterQuality.None)
+                }
             }
         }
     }

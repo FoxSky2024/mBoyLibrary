@@ -77,17 +77,31 @@ fun Card(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> U
 @Composable
 fun ColorSwatches(selected: Int, onPick: (Int) -> Unit) {
     val rows = Palette.chunked(16)
+    var more by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         rows.forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 row.forEach { c ->
-                    Box(
-                        Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(4.dp)).background(Color(c))
-                            .then(if (c == selected) Modifier.background(Color.Transparent) else Modifier)
-                            .clickable { onPick(c) },
-                    ) { if (c == selected) Box(Modifier.align(Alignment.Center).size(8.dp).clip(RoundedCornerShape(4.dp)).background(Color.White)) }
+                    Box(Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(4.dp)).background(Color(c)).clickable { onPick(c) }) {
+                        if (c == selected) Box(Modifier.align(Alignment.Center).size(8.dp).clip(RoundedCornerShape(4.dp)).background(Color.White))
+                    }
                 }
             }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.size(28.dp).clip(RoundedCornerShape(6.dp)).background(Color(selected)))
+            TextButton({ more = !more }) { Text(if (more) "Menos colores" else "Más colores") }
+        }
+        if (more) {
+            val hsv = FloatArray(3)
+            android.graphics.Color.colorToHSV(selected, hsv)
+            fun emit(h: Float, sa: Float, v: Float) = onPick(android.graphics.Color.HSVToColor(floatArrayOf(h, sa, v)))
+            Text("Tono", color = Color.White, style = MaterialTheme.typography.labelSmall)
+            Slider(hsv[0], { emit(it, hsv[1], hsv[2]) }, valueRange = 0f..359f)
+            Text("Saturación", color = Color.White, style = MaterialTheme.typography.labelSmall)
+            Slider(hsv[1], { emit(hsv[0], it, hsv[2]) }, valueRange = 0f..1f)
+            Text("Brillo", color = Color.White, style = MaterialTheme.typography.labelSmall)
+            Slider(hsv[2], { emit(hsv[0], hsv[1], it) }, valueRange = 0f..1f)
         }
     }
 }
