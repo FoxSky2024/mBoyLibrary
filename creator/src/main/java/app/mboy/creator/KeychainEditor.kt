@@ -27,12 +27,10 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-private val ViewNames = listOf("Frente", "Atrás", "Lado", "Arriba")
+private val ViewNames = listOf("Frente", "Atrás")
 private val ViewHelp = listOf(
-    "Mira el objeto de frente. Es la vista principal: con solo esta ya sale un 3D redondeado.",
-    "Opcional: el objeto visto por detrás (se espeja solo).",
-    "Opcional: de perfil. Izquierda = frente del objeto, derecha = parte de atrás.",
-    "Opcional: desde arriba. Arriba de la imagen = parte de atrás.",
+    "Dibuja el objeto de frente con píxeles grandes (cada uno es un cubo). Los lados salen solos.",
+    "Dibuja la parte de atrás. Si la dejas vacía se usa el frente más oscuro. Los lados salen solos.",
 )
 private val ToolNames = listOf("Lápiz", "Borrador", "Relleno", "Lazo", "Varita", "Mover")
 
@@ -91,6 +89,7 @@ fun KeychainEditor(item: Item, onBack: () -> Unit) {
     val hist = remember(item.id) { History() }
     var version by remember { mutableIntStateOf(0) }
     var round by remember { mutableStateOf(item.round) }
+    var depth by remember { mutableIntStateOf(item.depth) }
     var fx by remember { mutableIntStateOf(item.fx) }
     var viewIdx by remember { mutableIntStateOf(0) }
     var tool by remember { mutableIntStateOf(0) }
@@ -116,7 +115,7 @@ fun KeychainEditor(item: Item, onBack: () -> Unit) {
         }
     }
     val views = item.views
-    val slices: List<ImageBitmap> = remember(version, round) { slicesToBitmaps(carve(views, round)).map { it.asImageBitmapC() } }
+    val slices: List<ImageBitmap> = remember(version, round, depth) { slicesToBitmaps(carve(views, round, depth)).map { it.asImageBitmapC() } }
     fun touch() { version++; Store.save() }
     val arr = views.all()[viewIdx]
     val hasSel = sel.any { it }
@@ -172,6 +171,8 @@ fun KeychainEditor(item: Item, onBack: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Switch(round, { round = it; item.round = it; touch() }); Spacer(Modifier.width(8.dp)); Text("Redondear (forma de cojín)", color = Color.White)
             }
+            Text("Grosor: $depth cubos", color = Color.White, style = MaterialTheme.typography.labelSmall)
+            Slider(depth.toFloat(), { depth = it.roundToInt(); item.depth = depth; touch() }, valueRange = 2f..20f)
         }
         Card {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
