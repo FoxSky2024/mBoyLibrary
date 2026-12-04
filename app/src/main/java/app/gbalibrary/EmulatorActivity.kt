@@ -671,6 +671,8 @@ class EmulatorActivity : ComponentActivity() {
                 )
             }
 
+            app.gbalibrary.ui.CompanionOverlay(Modifier.fillMaxSize())
+
             if (menuOpen.value) {
                 GameMenu(
                     title = game.title,

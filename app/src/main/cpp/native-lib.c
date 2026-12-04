@@ -39,13 +39,16 @@ static unsigned gFrameW = 240;
 static unsigned gFrameH = 160;
 static volatile int gFrameDirty = 0;
 static pthread_mutex_t gFrameLock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_mutex_t gMemLock = PTHREAD_MUTEX_INITIALIZER;
 
 static void unloadCore(void) {
+    pthread_mutex_lock(&gMemLock);
     if (gCore) {
         mCoreConfigDeinit(&gCore->config);
         gCore->deinit(gCore);
         gCore = NULL;
     }
+    pthread_mutex_unlock(&gMemLock);
     if (gRom) {
         free(gRom);
         gRom = NULL;
@@ -305,5 +308,29 @@ Java_app_gbalibrary_emu_Mgba_screenshot(JNIEnv* env, jobject thiz) {
     jintArray arr = (*env)->NewIntArray(env, n);
     if (!arr) return NULL;
     (*env)->SetIntArrayRegion(env, arr, 0, n, pixels);
+    return arr;
+}
+
+// Lee memoria de la GBA para el panel acompanante (equipo Pokemon, etc.). Solo de lectura y solo
+// en zonas sin efectos secundarios: EWRAM, IWRAM y la cabecera de la ROM. Devuelve null si no es valido.
+JNIEXPORT jbyteArray JNICALL
+Java_app_gbalibrary_emu_Mgba_readMem(JNIEnv* env, jobject thiz, jint addr, jint len) {
+    (void) thiz;
+    uint32_t a = (uint32_t) addr;
+    if (len <= 0 || len > 4096) return NULL;
+    uint32_t e = a + (uint32_t) len;
+    bool ok = (a >= 0x02000000u && e <= 0x02040000u) || (a >= 0x03000000u && e <= 0x03008000u) || (a >= 0x08000000u && e <= 0x08000100u);
+    if (!ok) return NULL;
+    uint8_t buf[4096];
+    pthread_mutex_lock(&gMemLock);
+    if (!gCore || gCore->platform(gCore) != mPLATFORM_GBA) {
+        pthread_mutex_unlock(&gMemLock);
+        return NULL;
+    }
+    for (int i = 0; i < len; i++) buf[i] = (uint8_t) gCore->busRead8(gCore, a + (uint32_t) i);
+    pthread_mutex_unlock(&gMemLock);
+    jbyteArray arr = (*env)->NewByteArray(env, len);
+    if (!arr) return NULL;
+    (*env)->SetByteArrayRegion(env, arr, 0, len, (const jbyte*) buf);
     return arr;
 }

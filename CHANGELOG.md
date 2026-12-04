@@ -1,3 +1,7 @@
+## 1.29.0
+- Prototipo de panel acompanante estilo PokeDaisy: en Pokemon Esmeralda, Rubi, Zafiro, Rojo Fuego y Verde Hoja (GBA) aparece el boton "Equipo" que muestra el equipo en vivo leyendo la RAM del emulador (nombre, nivel, HP, estado, shiny, huevos). Solo lectura. La suma de comprobacion del propio juego valida cada lectura.
+- Nuevo `Mgba.readMem` (solo EWRAM, IWRAM y cabecera de ROM).
+
 ## 1.28.0
 - Musica: las carpetas grandes se leen completas y mucho mas rapido (una consulta por carpeta, subcarpetas hasta 6 niveles, nombres en cache) y la lista muestra hasta 300 pistas.
 - Las canciones sin portada usan una por defecto.

@@ -26,5 +26,7 @@ object Mgba {
     external fun saveState(path: String): Boolean
     external fun loadState(path: String): Boolean
     external fun screenshot(): IntArray?
+    /** Lee [len] bytes de EWRAM / IWRAM / cabecera de ROM (solo GBA). null si no es valido. */
+    external fun readMem(addr: Int, len: Int): ByteArray?
 }
 
