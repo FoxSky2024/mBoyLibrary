@@ -1,3 +1,8 @@
+## 1.28.0
+- Musica: las carpetas grandes se leen completas y mucho mas rapido (una consulta por carpeta, subcarpetas hasta 6 niveles, nombres en cache) y la lista muestra hasta 300 pistas.
+- Las canciones sin portada usan una por defecto.
+- Se quita el minijuego (y su jumpscare) de la app.
+
 ## 1.27.0
 - Minijuego low poly: el gato, el monstruo y los cofres ahora son modelos 3D de pocos poligonos (rasterizador propio con z-buffer, sombreado plano PS1), con animacion de patas, brazos y cola.
 - El jumpscare tambien es low poly: una cabeza 3D del monstruo con mandibula y dientes que se lanza a la camara, con tramado PS1, estatica y destellos.

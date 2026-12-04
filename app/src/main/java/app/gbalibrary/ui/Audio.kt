@@ -17,6 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.documentfile.provider.DocumentFile
+import android.provider.DocumentsContract
 import app.gbalibrary.data.Settings
 import java.util.concurrent.Executors
 import kotlin.math.PI
@@ -124,18 +125,38 @@ object Music {
         val shuffle = Settings.musicShuffle.value
         io.execute {
             val found = ArrayList<Uri>()
+            val names = HashMap<String, String>()
             try {
                 if (folder.isNotEmpty()) {
-                    val root = DocumentFile.fromTreeUri(ctx, Uri.parse(folder))
-                    fun walk(d: DocumentFile, depth: Int) {
-                        if (depth > 3) return
-                        val kids = try { d.listFiles() } catch (e: Exception) { emptyArray<DocumentFile>() }
-                        kids.sortedBy { it.name?.lowercase() ?: "" }.forEach { f ->
-                            if (f.isDirectory) walk(f, depth + 1)
-                            else if ((f.name ?: "").substringAfterLast('.', "").lowercase() in EXT) found.add(f.uri)
+                    val treeUri = Uri.parse(folder)
+                    val rootId = DocumentsContract.getTreeDocumentId(treeUri)
+                    // una sola consulta por carpeta (mucho mas rapido que DocumentFile.listFiles)
+                    fun walk(docId: String, depth: Int) {
+                        if (depth > 6) return
+                        val kids = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, docId)
+                        val dirs = ArrayList<Pair<String, String>>()
+                        val files = ArrayList<Triple<String, String, String>>()
+                        try {
+                            ctx.contentResolver.query(kids, arrayOf(
+                                DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                                DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                                DocumentsContract.Document.COLUMN_MIME_TYPE), null, null, null)?.use { c ->
+                                while (c.moveToNext()) {
+                                    val id = c.getString(0) ?: continue
+                                    val name = c.getString(1) ?: ""
+                                    val mime = c.getString(2) ?: ""
+                                    if (mime == DocumentsContract.Document.MIME_TYPE_DIR) dirs.add(id to name)
+                                    else if (name.substringAfterLast('.', "").lowercase() in EXT || mime.startsWith("audio/")) files.add(Triple(id, name, mime))
+                                }
+                            }
+                        } catch (e: Exception) { /* carpeta ilegible */ }
+                        files.sortedBy { it.second.lowercase() }.forEach { (id, name, _) ->
+                            val u = DocumentsContract.buildDocumentUriUsingTree(treeUri, id)
+                            found.add(u); names[u.toString()] = name.substringBeforeLast('.')
                         }
+                        dirs.sortedBy { it.second.lowercase() }.forEach { walk(it.first, depth + 1) }
                     }
-                    if (root != null) walk(root, 0)
+                    walk(rootId, 0)
                 } else if (single.isNotEmpty()) {
                     found.add(Uri.parse(single))
                 }
@@ -150,6 +171,7 @@ object Music {
                     return@post
                 }
                 tracks = found
+                titleCache.putAll(names)
                 failures = 0
                 order = if (shuffle) found.indices.shuffled() else found.indices.toList()
                 pos = 0
@@ -260,6 +282,12 @@ object Music {
     /** Clave de la cancion actual (para asociarle una imagen propia). */
     fun trackKey(): String = tracks.getOrNull(order.getOrNull(pos) ?: -1)?.toString() ?: ""
 
+    private var defCover: ImageBitmap? = null
+    private fun defaultCover(ctx: Context): ImageBitmap? {
+        defCover?.let { return it }
+        return try { BitmapFactory.decodeResource(ctx.resources, app.gbalibrary.R.drawable.default_cover)?.asImageBitmap().also { defCover = it } } catch (e: Exception) { null }
+    }
+
     /** Vuelve a leer titulo / imagen de la cancion actual (tras ponerle una imagen). */
     fun reloadMeta(ctx: Context) {
         val uri = tracks.getOrNull(order.getOrNull(pos) ?: -1) ?: return
@@ -294,6 +322,7 @@ object Music {
             }
             val own = SongArt.load(ctx, uri.toString())
             if (own != null) bmp = own // la imagen que elegiste manda sobre la incrustada
+            if (bmp == null) bmp = defaultCover(ctx) // sin portada: la de por defecto
             main.post {
                 title.value = t?.takeIf { it.isNotBlank() } ?: fallback ?: "Música"
                 artist.value = a ?: ""

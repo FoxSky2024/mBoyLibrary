@@ -952,9 +952,8 @@ fun FitTitle(
 @Composable
 private fun AppRail(vertical: Boolean, current: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
     val p = LocalPalette.current
-    val items = listOf("home", "shop", "music", "mini", "gallery", "news", "profile", "settings")
+    val items = listOf("home", "shop", "music", "gallery", "news", "profile", "settings")
     val bg = Color.Transparent // barra transparente
-    val mctx = LocalContext.current
     @Composable
     fun item(id: String) {
         val on = current == id
@@ -968,14 +967,13 @@ private fun AppRail(vertical: Boolean, current: String, onSelect: (String) -> Un
                     .clip(RoundedCornerShape(50)).background(Color.White),
             )
             Box(
-                Modifier.size(42.dp).clip(shape).background(if (on) p.accent else p.card).clickable { if (id == "mini") { Sfx.click(); MiniNav.tryEnter(mctx) } else onSelect(id) },
+                Modifier.size(42.dp).clip(shape).background(if (on) p.accent else p.card).clickable { onSelect(id) },
                 contentAlignment = Alignment.Center,
             ) {
                 when (id) {
                     "home" -> Ic(androidx.compose.material.icons.Icons.Filled.Home, 24.dp, tint)
                     "shop" -> PawIcon(22.dp, tint)
                     "music" -> Ic(androidx.compose.material.icons.Icons.Filled.MusicNote, 22.dp, tint)
-                    "mini" -> androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(app.gbalibrary.R.drawable.load_a), null, Modifier.size(28.dp, 17.dp))
                     "gallery" -> Ic(androidx.compose.material.icons.Icons.Filled.PhotoLibrary, 22.dp, tint)
                     "news" -> Ic(androidx.compose.material.icons.Icons.Filled.RssFeed, 22.dp, tint)
                     "profile" -> Text(Settings.profileName.value.take(1).uppercase().ifBlank { "?" }, color = tint, fontWeight = FontWeight.Black, fontSize = 17.sp)
