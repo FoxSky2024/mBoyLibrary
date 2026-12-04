@@ -212,7 +212,7 @@ fun MusicScreen(actions: LibraryActions, onBack: () -> Unit) {
     var panel by remember { mutableIntStateOf(0) } // 0 Info, 1 Lista, 2 Letra
     val hasSource = Settings.musicFolder.value.isNotEmpty() || Settings.musicUri.value.isNotEmpty()
     val queue by produceState(emptyList<String>(), title, hasSource, Settings.musicShuffle.value) {
-        value = withContext(Dispatchers.IO) { Music.queueTitles(40) }
+        value = withContext(Dispatchers.IO) { Music.queueTitles(300) }
     }
 
     Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(t.bg, Color(0xFF0B0809))))) {
