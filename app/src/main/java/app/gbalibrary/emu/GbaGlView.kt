@@ -18,6 +18,7 @@ object VideoFilter {
     const val PIXEL = 0 // GL_NEAREST (pixel perfect)
     const val SMOOTH = 1 // GL_LINEAR
     const val CRT = 2 // GL_NEAREST + scanlines
+    const val TERMINAL = 3 // terminal Linux: texto blanco sobre negro (monocromo)
 }
 
 /** Modos de escala. */
@@ -196,6 +197,7 @@ class GbaGlView(context: Context) : GLSurfaceView(context) {
         private var uBright = 0
         private var uBlur = 0
         private var uScan = 0
+        private var uTerm = 0
         private var surfaceW = 1
         private var surfaceH = 1
         private var appliedFilter = -1
@@ -227,6 +229,7 @@ class GbaGlView(context: Context) : GLSurfaceView(context) {
                 uniform float uBright;
                 uniform float uBlur;
                 uniform float uScan;
+                uniform float uTerm;
                 uniform float uLines;
                 void main() {
                     vec3 c = texture2D(uTex, vUv).rgb;
@@ -243,6 +246,12 @@ class GbaGlView(context: Context) : GLSurfaceView(context) {
                     float d = abs(f - 0.5) * 2.0;
                     float line = 1.0 - uScan * 0.38 * d * d;
                     c *= line * (1.0 + uScan * 0.14);
+                    if (uTerm > 0.5) {
+                        // terminal: luminancia con contraste fuerte -> letra blanca sobre fondo negro
+                        float g = dot(c, vec3(0.299, 0.587, 0.114));
+                        g = smoothstep(0.16, 0.80, g);
+                        c = vec3(g) * (1.0 - 0.18 * d * d);
+                    }
                     gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
                 }
             """.trimIndent()
@@ -253,6 +262,7 @@ class GbaGlView(context: Context) : GLSurfaceView(context) {
             uBright = GLES20.glGetUniformLocation(program, "uBright")
             uBlur = GLES20.glGetUniformLocation(program, "uBlur")
             uScan = GLES20.glGetUniformLocation(program, "uScan")
+            uTerm = GLES20.glGetUniformLocation(program, "uTerm")
             uScanH = GLES20.glGetUniformLocation(program, "uLines")
 
             val ids = IntArray(1)
@@ -346,6 +356,7 @@ class GbaGlView(context: Context) : GLSurfaceView(context) {
             GLES20.glUniform1f(uBlur, blur)
             GLES20.glUniform1f(uScanH, h.toFloat())
             GLES20.glUniform1f(uScan, if (f == VideoFilter.CRT) 1f else 0f)
+            GLES20.glUniform1f(uTerm, if (f == VideoFilter.TERMINAL) 1f else 0f)
 
             quad.position(0)
             GLES20.glVertexAttribPointer(aPos, 2, GLES20.GL_FLOAT, false, 16, quad)
@@ -373,6 +384,7 @@ class GbaGlView(context: Context) : GLSurfaceView(context) {
             GLES20.glUniform1i(uTex, 0)
             GLES20.glUniform1f(uScanH, texH.toFloat())
             GLES20.glUniform1f(uScan, if (f == VideoFilter.CRT) 1f else 0f)
+            GLES20.glUniform1f(uTerm, if (f == VideoFilter.TERMINAL) 1f else 0f)
             for (which in 0..1) {
                 val xf = if (which == 0) cfg.top else cfg.bottom
                 if (!xf.visible) continue

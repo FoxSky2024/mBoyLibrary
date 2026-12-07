@@ -22,7 +22,7 @@ import app.gbalibrary.data.Settings
 import app.gbalibrary.emu.VideoFilter
 
 /** Filtro de video efectivo segun la calidad de renderizado (Bajo = pixel, Alto = suave, Medio = el elegido). */
-fun effectiveFilter(): Int = when (Settings.renderQuality.intValue) {
+fun effectiveFilter(): Int = if (Settings.filter.intValue == VideoFilter.TERMINAL) VideoFilter.TERMINAL else when (Settings.renderQuality.intValue) {
     0 -> VideoFilter.PIXEL
     2 -> VideoFilter.SMOOTH
     else -> Settings.filter.intValue

@@ -17,11 +17,12 @@ import app.gbalibrary.emu.VideoScale
 fun VideoSettings() {
     Column(verticalArrangement = Arrangement.spacedBy(Ds.GapL)) {
         Subtitle("Calidad de imagen")
-        ChipRow(listOf("Pixel Perfect", "Suave", "CRT"), Settings.filter.intValue) { Settings.setFilter(it) }
+        ChipRow(listOf("Pixel Perfect", "Suave", "CRT", "Terminal"), Settings.filter.intValue) { Settings.setFilter(it) }
         Hint(
             when (Settings.filter.intValue) {
                 VideoFilter.PIXEL -> "Pixeles nitidos, como en la consola real."
                 VideoFilter.SMOOTH -> "Imagen suavizada (lineal)."
+                VideoFilter.TERMINAL -> "Terminal Linux: letra blanca sobre fondo negro."
                 else -> "Pixeles nitidos con lineas de barrido tipo CRT."
             },
         )
