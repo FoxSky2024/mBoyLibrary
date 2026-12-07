@@ -207,11 +207,12 @@ private fun GmSwitch(label: String, checked: Boolean, onChange: (Boolean) -> Uni
 @Composable
 private fun VideoTab(a: MenuActions) {
     GmLabel("Calidad de imagen")
-    GmChips(listOf("Pixel Perfect", "Suave", "CRT / Scanlines"), Settings.filter.intValue) { Settings.setFilter(it) }
+    GmChips(listOf("Pixel Perfect", "Suave", "CRT / Scanlines", "Terminal"), Settings.filter.intValue) { Settings.setFilter(it) }
     Text(
         when (Settings.filter.intValue) {
             VideoFilter.PIXEL -> "Pixeles nitidos (nearest), como una GBA real."
             VideoFilter.SMOOTH -> "Imagen suavizada (lineal)."
+            VideoFilter.TERMINAL -> "Terminal Linux: letra blanca sobre fondo negro."
             else -> "Pixeles nitidos con lineas de barrido tipo CRT."
         },
         color = LocalPalette.current.dim,

@@ -1,3 +1,6 @@
+## 1.30.0
+- Nuevo filtro de video "Terminal": estilo consola Linux, letra blanca sobre fondo negro (monocromo con contraste alto). En Ajustes y en el menu del juego.
+
 ## 1.29.0
 - Prototipo de panel acompanante estilo PokeDaisy: en Pokemon Esmeralda, Rubi, Zafiro, Rojo Fuego y Verde Hoja (GBA) aparece el boton "Equipo" que muestra el equipo en vivo leyendo la RAM del emulador (nombre, nivel, HP, estado, shiny, huevos). Solo lectura. La suma de comprobacion del propio juego valida cada lectura.
 - Nuevo `Mgba.readMem` (solo EWRAM, IWRAM y cabecera de ROM).
