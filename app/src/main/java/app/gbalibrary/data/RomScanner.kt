@@ -42,9 +42,9 @@ object RomScanner {
             }
         }
 
-        suspend fun walk(docId: String, depth: Int, ps2: Boolean) {
+        suspend fun walk(docId: String, depth: Int) {
             if (depth > 8) return
-            val dirs = ArrayList<Pair<String, Boolean>>()
+            val dirs = ArrayList<String>()
             val files = ArrayList<Child>()
             try {
                 val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(tree, docId)
@@ -60,8 +60,7 @@ object RomScanner {
                         val id = c.getString(0) ?: continue
                         val name = c.getString(1) ?: continue
                         if (c.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR) {
-                            val low = name.lowercase().filter { it.isLetterOrDigit() }
-                            dirs.add(id to (ps2 || "ps2" in low || "playstation2" in low))
+                            dirs.add(id)
                         } else if (name.substringAfterLast('.', "").lowercase() in WANTED) {
                             files.add(Child(id, name, if (c.isNull(3)) -1L else c.getLong(3), if (c.isNull(4)) 0L else c.getLong(4)))
                         }
@@ -71,8 +70,6 @@ object RomScanner {
                 listedOk = false
             }
             for (f in files) {
-                // Los .iso/.chd dentro de una carpeta PS2 son de PS2: los lanza el emulador externo, no el motor PS1.
-                if (ps2 && f.name.substringAfterLast('.', "").lowercase() in setOf("iso", "chd", "pbp")) continue
                 val docUri = DocumentsContract.buildDocumentUriUsingTree(tree, f.id)
                 val key = docUri.toString()
                 present.add(key)
@@ -91,12 +88,12 @@ object RomScanner {
                 if (batch.size >= 3) flush()
             }
             flush()
-            for ((d, p2) in dirs) walk(d, depth + 1, p2)
+            for (d in dirs) walk(d, depth + 1)
         }
 
         val removed = ArrayList<String>()
         try {
-            walk(DocumentsContract.getTreeDocumentId(tree), 0, false)
+            walk(DocumentsContract.getTreeDocumentId(tree), 0)
             flush()
             if (listedOk) {
                 val gone = index.entries.keys.filter { it.startsWith(prefix) && it !in present }
