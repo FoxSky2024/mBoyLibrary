@@ -1,3 +1,7 @@
+## 1.31.0
+- Se quita el guardado automatico al salir (y el de cada minuto, y la "Partida automatica"). Ahora la partida solo se guarda cuando tu lo decides: con Guardar estado en el emulador o con el guardado del propio juego.
+- PS2: nueva consola que se lanza con un emulador externo (NetherSX2 / AetherSX2 o ARMSX2). Pon los juegos (.iso, .chd, .cso, .zso, .gz) en una carpeta cuyo nombre contenga "PS2" o "PlayStation 2"; los .iso/.chd de esas carpetas ya no los toma el motor de PS1.
+
 ## 1.30.0
 - Nuevo filtro de video "Terminal": estilo consola Linux, letra blanca sobre fondo negro (monocromo con contraste alto). En Ajustes y en el menu del juego.
 
