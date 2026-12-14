@@ -28,6 +28,8 @@ data class ConsoleDef(
     val builtIn: Boolean = false,
     /** Texto de "Starting in ..." para los integrados. */
     val engineLabel: String = "",
+    /** Extensiones compartidas con otro sistema (.iso, .chd): solo cuentan si la ruta tiene una pista de carpeta de [folderHints]. */
+    val hintOnlyExt: Set<String> = emptySet(),
 )
 
 object Systems {
@@ -64,7 +66,15 @@ object Systems {
     )
 
     /** Sistemas que se lanzan con un emulador externo. */
-    val external: List<ConsoleDef> = emptyList()
+    private val nethersx2 = EmulatorDef("NetherSX2 / AetherSX2", "xyz.aethersx2.android")
+    private val armsx2 = EmulatorDef("ARMSX2", "come.nanodata.armsx2")
+
+    val external: List<ConsoleDef> = listOf(
+        ConsoleDef("ps2", "PS2", "PlayStation 2", "Sony", setOf("iso", "chd", "cso", "zso", "gz"),
+            Color(0xFF3F51B5), Color(0xFF1A1F4D), Color(0xFF060818), listOf(nethersx2, armsx2), 0.72f,
+            listOf("ps2", "playstation2", "sonyplaystation2"), "Sony - PlayStation 2", false, "",
+            setOf("iso", "chd", "cso", "zso", "gz")),
+    )
 
     val all: List<ConsoleDef> get() = builtIn + external
 
@@ -81,9 +91,9 @@ object Systems {
      * por el nombre de las carpetas. Sin pista y con ambiguedad devuelve null (el archivo se ignora).
      */
     fun detectExternal(ext: String, pathHint: String): ConsoleDef? {
-        val cands = external.filter { ext in it.extensions }
-        if (cands.size <= 1) return cands.firstOrNull()
         val hint = pathHint.lowercase().filter { it.isLetterOrDigit() }
+        val cands = external.filter { c -> ext in c.extensions && (ext !in c.hintOnlyExt || c.folderHints.any { it in hint }) }
+        if (cands.size <= 1) return cands.firstOrNull()
         // gana la pista mas larga: "wiiu" antes que "wii"
         return cands.mapNotNull { c ->
             c.folderHints.filter { it in hint }.maxOfOrNull { it.length }?.let { c to it }

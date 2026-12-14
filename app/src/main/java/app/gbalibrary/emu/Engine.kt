@@ -18,7 +18,6 @@ import java.util.concurrent.locks.ReentrantLock
 class Engine(
     private val romProvider: () -> ByteArray?,
     private val savePath: String,
-    private val autoStatePath: String,
     private val onError: (String) -> Unit,
     /** -1 = detectar por la ROM; 0..5 = forzar ese tipo de guardado (ver SaveType). */
     private val saveOverride: Int = -1,
@@ -134,26 +133,10 @@ class Engine(
 
     fun reset() = post {
         Native.reset()
-        File(autoStatePath).delete()
     }
 
-    fun autoSave() = post { Native.saveState(autoStatePath) }
-
-    /**
-     * Guarda el estado automatico y espera (maximo [waitMs]) a que termine. Se usa al salir de la
-     * pantalla: asi el progreso queda en disco antes de que Android pueda congelar o cerrar la app.
-     */
-    fun autoSaveSync(waitMs: Long = 1500L) {
-        val latch = java.util.concurrent.CountDownLatch(1)
-        post {
-            try { Native.saveState(autoStatePath) } finally { latch.countDown() }
-        }
-        try { latch.await(waitMs, java.util.concurrent.TimeUnit.MILLISECONDS) } catch (e: InterruptedException) { /* ignorado */ }
-    }
-
-    /** Guarda el estado automatico y detiene el hilo. */
+    /** Detiene el hilo. No se guarda nada solo: las partidas se guardan cuando el jugador lo decide. */
     fun shutdown() = post {
-        Native.saveState(autoStatePath)
         running = false
     }
 
@@ -274,9 +257,6 @@ class Engine(
                 Log.w("Engine", "onDetected", t)
             }
             Native.setDsLayout(app.gbalibrary.data.Settings.dsLayout.intValue)
-            if (File(autoStatePath).exists()) {
-                Native.loadState(autoStatePath)
-            }
 
             var t = createTrack()
             track = t

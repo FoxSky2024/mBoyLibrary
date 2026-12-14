@@ -68,7 +68,7 @@ import kotlinx.coroutines.withContext
 
 private enum class DetailPanel { INFO, SAVES, SETTINGS }
 
-private val SAVE_SLOTS = listOf("auto" to "Partida automática", "quick" to "Guardado rápido", "slot1" to "Ranura 1", "slot2" to "Ranura 2", "slot3" to "Ranura 3")
+private val SAVE_SLOTS = listOf("quick" to "Guardado rápido", "slot1" to "Ranura 1", "slot2" to "Ranura 2", "slot3" to "Ranura 3")
 
 /**
  * Ficha del juego: portada grande, nombre, sistema y tamano; boton grande JUGAR y debajo
@@ -94,7 +94,6 @@ fun GameDetail(
     var urlDialog by remember { mutableStateOf(false) }
     var url by remember { mutableStateOf("") }
     var panel by remember(game.id) { mutableStateOf(DetailPanel.INFO) }
-    val hasAuto = remember(game.id, panel) { File(DataDir.states(ctx), "${game.id}.auto.ss").exists() }
 
     val art by produceState<ImageBitmap?>(null, game.id, game.coverStamp, game.hasBackground) {
         value = if (game.hasBackground) withContext(Dispatchers.IO) { Covers.load(Covers.backgroundFile(ctx, game.id)) } else null
@@ -133,7 +132,6 @@ fun GameDetail(
                         Modifier.clip(RoundedCornerShape(4.dp)).background(steamGreen).clickable(onClick = onPlay).padding(horizontal = 26.dp, vertical = 12.dp),
                         contentAlignment = Alignment.Center,
                     ) { Text("▶  JUGAR", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Black, maxLines = 1) }
-                    if (hasAuto) AppButton("Continuar", { onPlaySlot("auto") })
                     Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                         StatBlock("TIEMPO JUGADO", formatPlayTime(game.playSeconds))
                         StatBlock("ÚLTIMA VEZ", formatAgo(game.lastPlayed))
@@ -147,7 +145,6 @@ fun GameDetail(
                     AppChip("Ajustes", panel == DetailPanel.SETTINGS, { panel = DetailPanel.SETTINGS })
                 }
                 Column(Modifier.fillMaxWidth().padding(horizontal = Ds.Pad), verticalArrangement = Arrangement.spacedBy(Ds.GapL)) {
-                    if (!hasAuto && panel == DetailPanel.INFO) Hint("Aún no hay partida automática: JUGAR empieza desde el principio y se guarda solo al salir.")
                     when (panel) {
                         DetailPanel.INFO -> InfoPanel(game)
                         DetailPanel.SAVES -> SavesPanel(game, onPlaySlot)
