@@ -86,6 +86,9 @@ object PokeAchievements {
      * Lee el guardado de cada juego del usuario activo y desbloquea los logros nuevos. Devuelve los avisos
      * (maximo 3 por pasada: el resto se desbloquea sin avisar, para no llenar la pantalla).
      */
+    /** Igual que [scan] para un solo juego (se usa mientras se juega, para avisar al instante como Steam). */
+    fun scanGame(ctx: Context, g: Game): List<AchToast> = scan(ctx, listOf(g))
+
     fun scan(ctx: Context, games: List<Game>): List<AchToast> {
         val toasts = ArrayList<AchToast>()
         val dir = DataDir.saves(ctx)

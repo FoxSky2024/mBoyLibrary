@@ -67,13 +67,18 @@ fun PokePanel(game: Game, s: PokeSave) {
                     val own = s.owned[n]
                     val seen = own || s.seen[n]
                     val label = "#" + n.toString().padStart(3, '0') + " " + if (seen) Species.name(n) else "???"
-                    Text(
-                        label + if (n in shinyDex) " ★" else "",
-                        color = if (own) p.text else p.dim, fontSize = 11.sp, maxLines = 1,
-                        fontWeight = if (own) FontWeight.SemiBold else FontWeight.Normal,
-                        modifier = Modifier.weight(1f).clip(RoundedCornerShape(6.dp))
-                            .background(if (own) p.accent.copy(alpha = 0.18f) else p.card.copy(alpha = 0.5f)).padding(horizontal = 6.dp, vertical = 5.dp),
-                    )
+                    Row(
+                        Modifier.weight(1f).clip(RoundedCornerShape(6.dp))
+                            .background(if (own) p.accent.copy(alpha = 0.18f) else p.card.copy(alpha = 0.5f)).padding(horizontal = 4.dp, vertical = 3.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (seen) PokeSprite(n, 34.dp, shiny = n in shinyDex, dim = !own) else Box(Modifier.size(34.dp))
+                        Text(
+                            label + if (n in shinyDex) " ★" else "",
+                            color = if (own) p.text else p.dim, fontSize = 10.sp, maxLines = 2,
+                            fontWeight = if (own) FontWeight.SemiBold else FontWeight.Normal,
+                        )
+                    }
                 }
                 repeat(3 - row.size) { Box(Modifier.weight(1f)) }
             }
@@ -87,16 +92,27 @@ fun PokePanel(game: Game, s: PokeSave) {
     SectionCard("Cajas del PC") {
         val any = s.boxes.any { it.isNotEmpty() }
         if (!any) Hint("Las cajas están vacías.")
-        s.boxes.forEachIndexed { i, box ->
-            if (box.isEmpty()) return@forEachIndexed
-            Text("Caja ${i + 1} (${box.size})", color = p.dim, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        var sel by remember { mutableIntStateOf(s.boxes.indexOfFirst { it.isNotEmpty() }.coerceAtLeast(0)) }
+        if (any) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                box.forEach { m ->
-                    Text(
-                        (if (m.egg) "Huevo" else m.name) + (if (m.shiny) " ★" else "") + (if (m.level > 0) " Nv${m.level}" else ""),
-                        color = if (m.shiny) Color(0xFFFFD54F) else p.text, fontSize = 11.sp,
-                        modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(p.card).padding(horizontal = 7.dp, vertical = 4.dp),
-                    )
+                s.boxes.forEachIndexed { i, box -> AppChip("${i + 1}" + if (box.isNotEmpty()) " (${box.size})" else "", sel == i, { sel = i }) }
+            }
+            val box = s.boxes.getOrNull(sel).orEmpty()
+            val cols = 5
+            Text("Caja ${sel + 1} · ${box.size} Pokémon", color = p.dim, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            box.chunked(cols).forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    row.forEach { m ->
+                        Column(
+                            Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).background(if (m.shiny) Color(0x33FFD54F) else p.card).padding(vertical = 4.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            if (m.egg) Text("🥚", fontSize = 24.sp, modifier = Modifier.size(44.dp)) else PokeSprite(m.dex, 44.dp, shiny = m.shiny)
+                            Text((if (m.egg) "Huevo" else m.name) + (if (m.shiny) " ★" else ""), color = if (m.shiny) Color(0xFFFFD54F) else p.text, fontSize = 9.sp, maxLines = 1)
+                            if (m.level > 0) Text("Nv${m.level}", color = p.dim, fontSize = 9.sp)
+                        }
+                    }
+                    repeat(cols - row.size) { Box(Modifier.weight(1f)) }
                 }
             }
         }
@@ -123,7 +139,8 @@ fun PokePanel(game: Game, s: PokeSave) {
 private fun MonRow(m: SaveMon, gen: Int) {
     val p = LocalPalette.current
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(p.card).padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
+        if (!m.egg) PokeSprite(m.dex, 40.dp, shiny = m.shiny)
+        Column(Modifier.weight(1f).padding(start = 6.dp)) {
             val title = if (m.egg) "Huevo" else m.nick.ifBlank { m.name }
             Text(title + if (m.shiny) " ★" else "", color = if (m.shiny) Color(0xFFFFD54F) else p.text, fontWeight = FontWeight.Bold, fontSize = 13.sp)
             if (!m.egg && m.nick.isNotBlank() && !m.nick.equals(m.name, true)) Text(m.name, color = p.dim, fontSize = 11.sp)

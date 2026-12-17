@@ -30,6 +30,12 @@ jobs:
               fi
             done
           done
+      - name: Descargar sprites de Pokemon (PokeAPI)
+        continue-on-error: true
+        run: |
+          mkdir -p app/src/main/assets/pokesprites/shiny
+          seq 1 386 | xargs -P 16 -I{} sh -c 'curl -fsSL --retry 2 "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/{}.png" -o app/src/main/assets/pokesprites/{}.png || rm -f app/src/main/assets/pokesprites/{}.png; curl -fsSL --retry 2 "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/{}.png" -o app/src/main/assets/pokesprites/shiny/{}.png || rm -f app/src/main/assets/pokesprites/shiny/{}.png'
+          echo "Sprites: $(ls app/src/main/assets/pokesprites | wc -l)"
       - name: Build release APK
         run: |
           chmod +x gradlew
