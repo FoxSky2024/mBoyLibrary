@@ -259,7 +259,7 @@ fun MusicScreen(actions: LibraryActions, onBack: () -> Unit) {
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             queue.drop(1).take(10).forEachIndexed { i, q ->
                                 Text(q.ifBlank { "—" }, color = t.soft, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.width(110.dp).height(64.dp).clip(RoundedCornerShape(12.dp)).background(t.card).clickable { Sfx.click(); Music.change(i + 1) }.padding(8.dp))
+                                    modifier = Modifier.width(110.dp).height(64.dp).clip(RoundedCornerShape(12.dp)).background(t.card).clickable { Music.change(i + 1) }.padding(8.dp))
                             }
                         }
                     }
@@ -293,7 +293,7 @@ fun MusicScreen(actions: LibraryActions, onBack: () -> Unit) {
                             }
                             1 -> queue.forEachIndexed { i, q ->
                                 Text(q.ifBlank { "—" }, color = if (i == 0) t.onAccent else t.soft, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (i == 0) t.accent else t.card).clickable { Sfx.click(); if (i > 0) Music.change(i) }.padding(10.dp))
+                                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (i == 0) t.accent else t.card).clickable { if (i > 0) Music.change(i) }.padding(10.dp))
                             }
                             else -> Text("Sin letra disponible para esta canción.", color = t.accent.copy(alpha = 0.7f), fontSize = 13.sp)
                         }
@@ -358,9 +358,9 @@ private fun BottomBar(t: MusicTheme, art: androidx.compose.ui.graphics.ImageBitm
                 Text(artist, color = t.accent.copy(alpha = 0.7f), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Ic(Icons.Filled.Shuffle, 20.dp, if (Settings.musicShuffle.value) t.accent else t.soft.copy(alpha = 0.5f), Modifier.clip(CircleShape).clickable { Sfx.click(); Music.setShuffle(!Settings.musicShuffle.value) }.padding(6.dp))
-            Ic(Icons.Filled.SkipPrevious, 24.dp, t.soft, Modifier.clip(CircleShape).clickable { Sfx.click(); Music.change(-1) }.padding(6.dp))
+            Ic(Icons.Filled.SkipPrevious, 24.dp, t.soft, Modifier.clip(CircleShape).clickable { Music.change(-1) }.padding(6.dp))
             CookieButton(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, t, 44.dp) { Music.toggle(ctx) }
-            Ic(Icons.Filled.SkipNext, 24.dp, t.soft, Modifier.clip(CircleShape).clickable { Sfx.click(); Music.change(1) }.padding(6.dp))
+            Ic(Icons.Filled.SkipNext, 24.dp, t.soft, Modifier.clip(CircleShape).clickable { Music.change(1) }.padding(6.dp))
             Ic(if (Music.repeat.value) Icons.Filled.RepeatOne else Icons.Filled.Repeat, 20.dp, if (Music.repeat.value) t.accent else t.soft.copy(alpha = 0.5f), Modifier.clip(CircleShape).clickable { Sfx.click(); Music.setRepeat(!Music.repeat.value) }.padding(6.dp))
             Ic(if (Settings.musicMuted.value) Icons.Filled.VolumeOff else Icons.Filled.VolumeUp, 20.dp, t.soft, Modifier.clip(CircleShape).clickable { Sfx.click(); Settings.setMusicMuted(!Settings.musicMuted.value); Music.applyVolume() }.padding(6.dp))
             SeekBar(Settings.musicVolume.floatValue, t.accent, t.card, Modifier.width(80.dp), onChange = { Settings.setMusicVolume(it); Music.applyVolume() }, onFinish = {})
@@ -395,6 +395,6 @@ fun MiniMusicPlayer(modifier: Modifier = Modifier) {
             Text(artist, color = t.accent.copy(alpha = 0.7f), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         CookieButton(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, t, 34.dp) { Music.toggle(ctx) }
-        Ic(Icons.Filled.SkipNext, 22.dp, t.soft, Modifier.clip(CircleShape).clickable { Sfx.click(); Music.change(1) }.padding(4.dp))
+        Ic(Icons.Filled.SkipNext, 22.dp, t.soft, Modifier.clip(CircleShape).clickable { Music.change(1) }.padding(4.dp))
     }
 }

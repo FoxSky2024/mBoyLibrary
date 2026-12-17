@@ -1,3 +1,8 @@
+## 1.34.0
+- Logros por juego con aviso tipo Steam: tambien mientras juegas (se revisa el guardado cuando el juego lo escribe).
+- Musica: sin sonido al cambiar de cancion.
+- Pokemon: sprites en la Pokedex, equipo y cajas; vista visual de las cajas del PC con pestanas y cuadricula. Los sprites los descarga el CI de PokeAPI al compilar.
+
 ## 1.33.0
 - Lector de guardados de Pokemon (solo lectura) para Gen 1 (Rojo/Azul/Amarillo), Gen 2 (Oro/Plata/Cristal) y Gen 3 (Rubi/Zafiro/Esmeralda/Rojo Fuego/Verde Hoja). Nueva pestana "Pokemon" en la ficha del juego: entrenador, Pokedex (capturados/vistos, con filtro), equipo, cajas del PC y shinys (Gen 2 y 3). Se valida con las sumas de comprobacion del propio juego.
 - Logros por juego leidos del guardado: capturar Pokemon concretos (iniciales, legendarios...), completar la Pokedex por tramos, equipo completo, nivel 100 y shinys. Son por usuario, dan Pawb y no cuentan para el platino.

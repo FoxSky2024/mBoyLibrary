@@ -671,6 +671,26 @@ class EmulatorActivity : ComponentActivity() {
                 )
             }
 
+            // Logros de Pokemon al estilo Steam, tambien mientras juegas: se vigila el .sav del juego
+            val achCtx = androidx.compose.ui.platform.LocalContext.current
+            androidx.compose.runtime.LaunchedEffect(Unit) {
+                app.gbalibrary.ui.AchSound.init(achCtx)
+                val f = File(DataDir.saves(achCtx), "${game.id}.sav")
+                var last = -1L
+                while (true) {
+                    kotlinx.coroutines.delay(4000)
+                    val m = if (f.exists()) f.lastModified() else 0L
+                    if (m != 0L && m != last) {
+                        last = m
+                        val t = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            try { app.gbalibrary.ui.PokeAchievements.scanGame(achCtx, game) } catch (e: Exception) { emptyList() }
+                        }
+                        t.forEach { app.gbalibrary.ui.Achievements.queue.add(it) }
+                    }
+                }
+            }
+            app.gbalibrary.ui.AchievementToastHost()
+
             if (menuOpen.value) {
                 GameMenu(
                     title = game.title,
