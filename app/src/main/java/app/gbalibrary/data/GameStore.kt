@@ -23,6 +23,7 @@ class GameStore private constructor(private val ctx: Context) {
     fun reload() {
         try {
             val f = file()
+            if (!f.exists() && !Users.isMain()) seedFromMain(f)
             _games.value = if (f.exists()) {
                 val arr = JSONArray(f.readText())
                 (0 until arr.length()).map { Game.fromJson(arr.getJSONObject(it)) }.filter { it.external.isEmpty() }
@@ -31,6 +32,24 @@ class GameStore private constructor(private val ctx: Context) {
             }
         } catch (e: Exception) {
             Log.w("GameStore", "No se pudo leer library.json", e)
+        }
+    }
+
+    /** Biblioteca de un usuario nuevo: los mismos juegos que el principal, pero sin horas, favoritos ni progreso. */
+    private fun seedFromMain(target: File) {
+        try {
+            val src = File(DataDir.root(ctx), "library.json")
+            if (!src.exists()) return
+            val arr = JSONArray(src.readText())
+            val out = JSONArray()
+            for (i in 0 until arr.length()) {
+                val g = Game.fromJson(arr.getJSONObject(i))
+                out.put(g.copy(lastPlayed = 0L, playSeconds = 0L, favorite = false, collections = emptySet(), note = "", launches = 0, progress = -1).toJson())
+            }
+            target.parentFile?.mkdirs()
+            target.writeText(out.toString())
+        } catch (e: Exception) {
+            Log.w("GameStore", "No se pudo crear la biblioteca del usuario", e)
         }
     }
 

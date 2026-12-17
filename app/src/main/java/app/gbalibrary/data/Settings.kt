@@ -11,6 +11,8 @@ object Settings {
     private var sp: SharedPreferences? = null
 
     // Video
+    /** Guardado automatico al salir / cada minuto (apagado por defecto: la partida se guarda cuando el jugador quiere). */
+    val autoSave = mutableStateOf(false)
     val filter = mutableIntStateOf(0) // 0 pixel perfect, 1 suave, 2 CRT
     val brightness = mutableFloatStateOf(1f)
     val scale = mutableIntStateOf(0)
@@ -117,6 +119,7 @@ object Settings {
 
     private fun readAll(p: SharedPreferences) {
         filter.intValue = p.getInt("filter", 0)
+        autoSave.value = p.getBoolean("autoSave", false)
         brightness.floatValue = p.getFloat("brightness", 1f)
         scale.intValue = p.getInt("scale", 0)
         showFps.value = p.getBoolean("showFps", false)
@@ -134,7 +137,7 @@ object Settings {
         bgColor.intValue = p.getInt("bgColor", 0xFF1B2838.toInt())
         bgStamp.intValue = p.getInt("bgStamp", 0)
         appName.value = p.getString("appName", "mBoyLibrary") ?: "mBoyLibrary"
-        profileName.value = p.getString("profileName", "Jugador") ?: "Jugador"
+        profileName.value = if (Users.isMain()) (p.getString("profileName", "Jugador") ?: "Jugador") else Users.active().name
         avatarStamp.intValue = p.getInt("avatarStamp", 0)
         musicUri.value = p.getString("musicUri", "") ?: ""
         musicOn.value = p.getBoolean("musicOn", false)
@@ -179,6 +182,7 @@ object Settings {
         appCtx?.let { Persist.touch(it) } // espejo en GBALibrary/config.json
     }
 
+    fun setAutoSave(v: Boolean) { autoSave.value = v; edit { putBoolean("autoSave", v) } }
     fun setFilter(v: Int) { filter.intValue = v; edit { putInt("filter", v) } }
     fun setBrightness(v: Float) { brightness.floatValue = v; edit { putFloat("brightness", v) } }
     fun setScale(v: Int) { scale.intValue = v; edit { putInt("scale", v) } }
@@ -197,7 +201,11 @@ object Settings {
     fun setBgColor(v: Int) { bgColor.intValue = v; edit { putInt("bgColor", v) } }
     fun bumpBg() { bgStamp.intValue = bgStamp.intValue + 1; edit { putInt("bgStamp", bgStamp.intValue) } }
     fun setAppName(v: String) { appName.value = v; edit { putString("appName", v) } }
-    fun setProfileName(v: String) { profileName.value = v; edit { putString("profileName", v) } }
+    fun setProfileName(v: String) {
+        profileName.value = v
+        Users.onProfileNameChanged(v)
+        if (Users.isMain()) edit { putString("profileName", v) }
+    }
     fun bumpAvatar() { avatarStamp.intValue = avatarStamp.intValue + 1; edit { putInt("avatarStamp", avatarStamp.intValue) } }
     fun setMusicUri(v: String) { musicUri.value = v; edit { putString("musicUri", v) } }
     fun setMusicOn(v: Boolean) { musicOn.value = v; edit { putBoolean("musicOn", v) } }

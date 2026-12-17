@@ -12,7 +12,9 @@ class GbaApp : Application() {
     override fun onCreate() {
         super.onCreate()
         DataDir.init(this)
+        app.gbalibrary.data.Users.init(this)
         Settings.init(this)
+        Settings.profileName.value = app.gbalibrary.data.Users.active().name
         app.gbalibrary.data.Pawb.init(this)
         app.gbalibrary.ui.DevStore.load(this)
         app.gbalibrary.ui.ShopCatalog.loadAssets(this)
