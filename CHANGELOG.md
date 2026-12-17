@@ -1,3 +1,9 @@
+## 1.35.0
+- Ficha del juego rediseñada (pantallas anchas): cartucho 3D real (arrastra para girarlo en todas direcciones) ocupando todo el lado izquierdo, toda la informacion a la derecha y el trailer del juego como fondo (sin sonido, en bucle, solo con Wi-Fi; se puede apagar en Ajustes).
+- Orden de arranque: pantalla de carga, luego "¿Quien juega?" (siempre, aunque haya un solo usuario) y por ultimo el permiso de archivos solo la primera vez.
+- Pokemon: corregido el desfase de especies de Gen 3 (el orden interno de Hoenn no es el de la Pokedex nacional: Castform/Tropius/Snorunt etc. salian mal).
+- Pokemon: detalle de cada especie de la Pokedex (imagen normal y shiny, tipos, altura, peso, estadisticas base) y de cada Pokemon del equipo y las cajas (estadisticas reales del equipo, IV, EV, naturaleza, shiny).
+
 ## 1.34.0
 - Logros por juego con aviso tipo Steam: tambien mientras juegas (se revisa el guardado cuando el juego lo escribe).
 - Musica: sin sonido al cambiar de cancion.

@@ -256,16 +256,6 @@ class MainActivity : ComponentActivity() {
         setContent {
             GbaTheme {
               UiScale {
-                if (askStorage) {
-                    AlertDialog(
-                        onDismissRequest = { },
-                        icon = { app.gbalibrary.ui.MascotBox() },
-                        title = { Text("Guardar tus datos de forma permanente") },
-                        text = { Text("Para que juegos, partidas, estados y portadas sobrevivan a una reinstalación, la app usa la carpeta Documentos/GBALibrary. Android pide el permiso de acceso a archivos. Puedes hacerlo después en Ajustes.") },
-                        confirmButton = { TextButton(onClick = { askStorage = false; flags.edit().putBoolean("storage_asked", true).apply(); requestStorage() }) { Text("Conceder") } },
-                        dismissButton = { TextButton(onClick = { askStorage = false; flags.edit().putBoolean("storage_asked", true).apply() }) { Text("Más tarde") } },
-                    )
-                }
                 androidx.compose.foundation.layout.Box {
                     LibraryApp(
                         vm = vm,
@@ -282,11 +272,21 @@ class MainActivity : ComponentActivity() {
                     }
                     // selector de usuario: una vez por arranque si hay mas de un usuario, o cuando se pide desde Ajustes
                     androidx.compose.runtime.LaunchedEffect(starting) {
-                        if (!starting && !app.gbalibrary.data.Users.picked && app.gbalibrary.data.Users.list.size > 1) app.gbalibrary.data.Users.showPicker.value = true
+                        if (!starting && !app.gbalibrary.data.Users.picked) app.gbalibrary.data.Users.showPicker.value = true
                     }
                     if (!starting && app.gbalibrary.data.Users.showPicker.value) {
                         app.gbalibrary.ui.UserPicker(onDone = { app.gbalibrary.data.Users.showPicker.value = false })
                     }
+                if (askStorage && !starting && app.gbalibrary.data.Users.picked) {
+                    AlertDialog(
+                        onDismissRequest = { },
+                        icon = { app.gbalibrary.ui.MascotBox() },
+                        title = { Text("Guardar tus datos de forma permanente") },
+                        text = { Text("Para que juegos, partidas, estados y portadas sobrevivan a una reinstalación, la app usa la carpeta Documentos/GBALibrary. Android pide el permiso de acceso a archivos. Puedes hacerlo después en Ajustes.") },
+                        confirmButton = { TextButton(onClick = { askStorage = false; flags.edit().putBoolean("storage_asked", true).apply(); requestStorage() }) { Text("Conceder") } },
+                        dismissButton = { TextButton(onClick = { askStorage = false; flags.edit().putBoolean("storage_asked", true).apply() }) { Text("Más tarde") } },
+                    )
+                }
                     bootGame?.let { g ->
                         app.gbalibrary.ui.BootScreen(
                             game = g,

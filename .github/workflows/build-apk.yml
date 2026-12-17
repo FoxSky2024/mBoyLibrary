@@ -36,6 +36,13 @@ jobs:
           mkdir -p app/src/main/assets/pokesprites/shiny
           seq 1 386 | xargs -P 16 -I{} sh -c 'curl -fsSL --retry 2 "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/{}.png" -o app/src/main/assets/pokesprites/{}.png || rm -f app/src/main/assets/pokesprites/{}.png; curl -fsSL --retry 2 "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/{}.png" -o app/src/main/assets/pokesprites/shiny/{}.png || rm -f app/src/main/assets/pokesprites/shiny/{}.png'
           echo "Sprites: $(ls app/src/main/assets/pokesprites | wc -l)"
+      - name: Descargar datos de especies (PokeAPI)
+        continue-on-error: true
+        run: |
+          mkdir -p app/src/main/assets /tmp/pd
+          seq 1 386 | xargs -P 16 -I{} sh -c 'curl -fsSL --retry 2 "https://raw.githubusercontent.com/PokeAPI/api-data/master/data/api/v2/pokemon/{}/index.json" | jq -r "[.id, (.stats|map(.base_stat)|join(\",\")), (.types|map(.type.name)|join(\"/\")), .height, .weight]|join(\";\")" > /tmp/pd/{}.txt || rm -f /tmp/pd/{}.txt'
+          cat /tmp/pd/*.txt | sort -n > app/src/main/assets/pokedata.txt
+          echo "Especies: $(wc -l < app/src/main/assets/pokedata.txt)"; head -3 app/src/main/assets/pokedata.txt
       - name: Build release APK
         run: |
           chmod +x gradlew
