@@ -66,7 +66,7 @@ import app.gbalibrary.data.SaveType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private enum class DetailPanel { INFO, SAVES, SETTINGS }
+private enum class DetailPanel { INFO, SAVES, POKEMON, SETTINGS }
 
 private val SAVE_SLOTS = listOf("auto" to "Partida automática", "quick" to "Guardado rápido", "slot1" to "Ranura 1", "slot2" to "Ranura 2", "slot3" to "Ranura 3")
 
@@ -94,6 +94,10 @@ fun GameDetail(
     var urlDialog by remember { mutableStateOf(false) }
     var url by remember { mutableStateOf("") }
     var panel by remember(game.id) { mutableStateOf(DetailPanel.INFO) }
+    // datos del guardado de Pokemon (Gen 1-3), si el juego tiene uno valido
+    val pokeSave by produceState<app.gbalibrary.savedata.PokeSave?>(null, game.id, game.playSeconds, panel) {
+        value = withContext(Dispatchers.IO) { app.gbalibrary.savedata.PokeSaves.read(File(DataDir.saves(ctx), "${game.id}.sav")) }
+    }
     val autoOn = app.gbalibrary.data.Settings.autoSave.value
     val hasAuto = autoOn && remember(game.id, panel) { File(DataDir.states(ctx), "${game.id}.auto.ss").exists() }
 
@@ -145,6 +149,7 @@ fun GameDetail(
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Ds.Pad, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AppChip("Resumen", panel == DetailPanel.INFO, { panel = DetailPanel.INFO })
                     AppChip("Guardados", panel == DetailPanel.SAVES, { panel = DetailPanel.SAVES })
+                    if (pokeSave != null) AppChip("Pokémon", panel == DetailPanel.POKEMON, { panel = DetailPanel.POKEMON })
                     AppChip("Ajustes", panel == DetailPanel.SETTINGS, { panel = DetailPanel.SETTINGS })
                 }
                 Column(Modifier.fillMaxWidth().padding(horizontal = Ds.Pad), verticalArrangement = Arrangement.spacedBy(Ds.GapL)) {
@@ -152,6 +157,7 @@ fun GameDetail(
                     when (panel) {
                         DetailPanel.INFO -> InfoPanel(game)
                         DetailPanel.SAVES -> SavesPanel(game, onPlaySlot)
+                        DetailPanel.POKEMON -> pokeSave?.let { PokePanel(game, it) }
                         DetailPanel.SETTINGS -> SettingsPanel(
                             game, vm, actions, collections, note, { note = it }, newCollection, { newCollection = it },
                             onRename = { renaming = true }, onUrl = { urlDialog = true }, onRemove = { confirmRemove = true },

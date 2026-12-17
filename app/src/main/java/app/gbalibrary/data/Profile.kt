@@ -35,6 +35,8 @@ object Profile {
     val notes = mutableStateListOf<ProfileNote>()
     /** Logros desbloqueados: id -> fecha (ms). */
     val unlocked = mutableStateMapOf<String, Long>()
+    /** Logros de juegos de Pokemon leidos del guardado: "idJuego|clave" -> fecha. Aparte de [unlocked] para no alterar el platino. */
+    val pokeUnlocked = mutableStateMapOf<String, Long>()
     var platinumDone = false
         private set
 
@@ -74,6 +76,11 @@ object Profile {
             if (kv.size == 2) kv[1].toLongOrNull()?.let { unlocked[kv[0]] = it }
         }
         platinumDone = p.getBoolean("platinumDone", false)
+        pokeUnlocked.clear()
+        try {
+            val o = JSONObject(p.getString("pokeUnlocked", "{}") ?: "{}")
+            o.keys().forEach { k -> pokeUnlocked[k] = o.optLong(k) }
+        } catch (e: Exception) { /* sin datos */ }
         loadNotes(ctx.applicationContext)
     }
 
@@ -106,6 +113,16 @@ object Profile {
         if (unlocked.containsKey(badgeId)) return false
         unlocked[badgeId] = System.currentTimeMillis()
         edit { putString("unlocked", unlocked.entries.joinToString(",") { "${it.key}:${it.value}" }) }
+        return true
+    }
+
+    /** Desbloquea un logro de guardado de Pokemon; false si ya lo estaba. */
+    fun unlockPoke(key: String): Boolean {
+        if (pokeUnlocked.containsKey(key)) return false
+        pokeUnlocked[key] = System.currentTimeMillis()
+        val o = JSONObject()
+        pokeUnlocked.forEach { (k, v) -> o.put(k, v) }
+        edit { putString("pokeUnlocked", o.toString()) }
         return true
     }
 

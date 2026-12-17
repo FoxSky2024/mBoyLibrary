@@ -1,3 +1,7 @@
+## 1.33.0
+- Lector de guardados de Pokemon (solo lectura) para Gen 1 (Rojo/Azul/Amarillo), Gen 2 (Oro/Plata/Cristal) y Gen 3 (Rubi/Zafiro/Esmeralda/Rojo Fuego/Verde Hoja). Nueva pestana "Pokemon" en la ficha del juego: entrenador, Pokedex (capturados/vistos, con filtro), equipo, cajas del PC y shinys (Gen 2 y 3). Se valida con las sumas de comprobacion del propio juego.
+- Logros por juego leidos del guardado: capturar Pokemon concretos (iniciales, legendarios...), completar la Pokedex por tramos, equipo completo, nivel 100 y shinys. Son por usuario, dan Pawb y no cuentan para el platino.
+
 ## 1.32.0
 - Usuarios estilo Xbox: crea usuarios (nombre y color) y elige quien juega al abrir la app. Cada usuario tiene su propia biblioteca (favoritos, horas, progreso, notas), partidas (.sav), estados de guardado, capturas, foto y perfil/logros. Las ROM, portadas, ajustes y tienda se comparten. El usuario de siempre se conserva tal cual. Se gestionan en Ajustes > Usuarios.
 - Guardado automatico: vuelve como opcion en Ajustes > Guardado (apagado por defecto).

@@ -225,9 +225,17 @@ fun LibraryApp(vm: LibraryViewModel, actions: LibraryActions, onPlay: (Game) -> 
         run {
             val shots = remember(all) { app.gbalibrary.data.Shots.list(ctx).size }
             val saves = remember(all) { val d = app.gbalibrary.data.DataDir.saves(ctx); all.count { g -> java.io.File(d, "${g.id}.sav").let { it.exists() && it.length() > 0 } } }
+            val played = remember(all) { all.sumOf { it.playSeconds } }
             LaunchedEffect(all, shots, saves) {
                 AchSound.init(ctx)
                 if (all.isNotEmpty()) Achievements.check(ProfileStats.of(all, shots, saves))
+            }
+            // logros de Pokemon: se leen los guardados (al abrir la app y al volver de jugar)
+            LaunchedEffect(all.size, played, app.gbalibrary.data.Users.activeId.value) {
+                if (all.isNotEmpty()) {
+                    val t = withContext(Dispatchers.IO) { try { PokeAchievements.scan(ctx, all) } catch (e: Exception) { emptyList() } }
+                    t.forEach { Achievements.queue.add(it) }
+                }
             }
         }
         // El contenido respeta barra de estado, notch y barra de navegacion (el fondo ocupa todo).
