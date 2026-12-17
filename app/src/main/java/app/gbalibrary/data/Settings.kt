@@ -14,6 +14,10 @@ object Settings {
     /** Guardado automatico al salir / cada minuto (apagado por defecto: la partida se guarda cuando el jugador quiere). */
     val autoSave = mutableStateOf(false)
     val trailerBg = mutableStateOf(true)
+    val dockOn = mutableStateOf(true)
+    val dockHeight = mutableFloatStateOf(0.30f)
+    val dockAlpha = mutableFloatStateOf(0.92f)
+    val dockTabs = mutableIntStateOf(15) // bits: 1 inicio, 2 pokedex y cajas, 4 logros, 8 ajustes
     val filter = mutableIntStateOf(0) // 0 pixel perfect, 1 suave, 2 CRT
     val brightness = mutableFloatStateOf(1f)
     val scale = mutableIntStateOf(0)
@@ -122,6 +126,10 @@ object Settings {
         filter.intValue = p.getInt("filter", 0)
         autoSave.value = p.getBoolean("autoSave", false)
         trailerBg.value = p.getBoolean("trailerBg", true)
+        dockOn.value = p.getBoolean("dockOn", true)
+        dockHeight.floatValue = p.getFloat("dockHeight", 0.30f)
+        dockAlpha.floatValue = p.getFloat("dockAlpha", 0.92f)
+        dockTabs.intValue = p.getInt("dockTabs", 15)
         brightness.floatValue = p.getFloat("brightness", 1f)
         scale.intValue = p.getInt("scale", 0)
         showFps.value = p.getBoolean("showFps", false)
@@ -184,6 +192,10 @@ object Settings {
         appCtx?.let { Persist.touch(it) } // espejo en GBALibrary/config.json
     }
 
+    fun setDockOn(v: Boolean) { dockOn.value = v; edit { putBoolean("dockOn", v) } }
+    fun setDockHeight(v: Float) { val c = v.coerceIn(0.18f, 0.45f); dockHeight.floatValue = c; edit { putFloat("dockHeight", c) } }
+    fun setDockAlpha(v: Float) { val c = v.coerceIn(0.3f, 1f); dockAlpha.floatValue = c; edit { putFloat("dockAlpha", c) } }
+    fun setDockTabs(v: Int) { dockTabs.intValue = v or 8; edit { putInt("dockTabs", v or 8) } }
     fun setTrailerBg(v: Boolean) { trailerBg.value = v; edit { putBoolean("trailerBg", v) } }
     fun setAutoSave(v: Boolean) { autoSave.value = v; edit { putBoolean("autoSave", v) } }
     fun setFilter(v: Int) { filter.intValue = v; edit { putInt("filter", v) } }

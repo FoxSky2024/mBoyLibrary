@@ -93,6 +93,7 @@ fun SettingsScreen(vm: LibraryViewModel, actions: LibraryActions, onBack: () -> 
                     AnimationsSection()
                     Section("Guardado") {
                         ToggleRow("Guardado automático", Settings.autoSave.value) { Settings.setAutoSave(it) }
+                        ToggleRow("Segunda pantalla en vertical (equipo, ajustes…)", Settings.dockOn.value) { Settings.setDockOn(it) }
                         ToggleRow("Tráiler de fondo en la ficha (solo con Wi-Fi)", Settings.trailerBg.value) { Settings.setTrailerBg(it) }
                         Text("Si lo activas, al salir (y cada minuto) se guarda un estado y puedes continuar con CONTINUAR. Apagado, solo se guarda cuando tú lo decides.", color = LocalPalette.current.dim, fontSize = 12.sp)
                     }

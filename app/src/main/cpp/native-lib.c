@@ -319,11 +319,19 @@ Java_app_gbalibrary_emu_Mgba_readMem(JNIEnv* env, jobject thiz, jint addr, jint 
     uint32_t a = (uint32_t) addr;
     if (len <= 0 || len > 4096) return NULL;
     uint32_t e = a + (uint32_t) len;
-    bool ok = (a >= 0x02000000u && e <= 0x02040000u) || (a >= 0x03000000u && e <= 0x03008000u) || (a >= 0x08000000u && e <= 0x08000100u);
-    if (!ok) return NULL;
     uint8_t buf[4096];
     pthread_mutex_lock(&gMemLock);
-    if (!gCore || gCore->platform(gCore) != mPLATFORM_GBA) {
+    if (!gCore) {
+        pthread_mutex_unlock(&gMemLock);
+        return NULL;
+    }
+    bool ok;
+    if (gCore->platform(gCore) == mPLATFORM_GBA) {
+        ok = (a >= 0x02000000u && e <= 0x02040000u) || (a >= 0x03000000u && e <= 0x03008000u) || (a >= 0x08000000u && e <= 0x08000100u);
+    } else if (gCore->platform(gCore) == mPLATFORM_GB) {
+        ok = a >= 0xC000u && e <= 0xE000u; // WRAM de Game Boy
+    } else ok = false;
+    if (!ok) {
         pthread_mutex_unlock(&gMemLock);
         return NULL;
     }
