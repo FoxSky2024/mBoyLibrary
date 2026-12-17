@@ -15,6 +15,9 @@ data class SaveMon(
     val nature: Int = -1,
     /** Personalidad (Gen 3) o 0. */
     val pid: Int = 0,
+    /** PS actuales (lectura en vivo) o -1; [status] = byte de estado (bits 0-2 sueno, 3 veneno, 4 quemado, 5 congelado, 6 paralisis, 7 toxico). */
+    val hp: Int = -1,
+    val status: Int = 0,
 ) {
     val name: String get() = Species.name(dex)
     val natureName: String get() = Species.NATURES.getOrNull(nature) ?: ""
@@ -278,7 +281,7 @@ private object Gen3Reader {
     }
 
     /** Pokemon de 80 (caja) o 100 (equipo) bytes; los datos van cifrados con ID^personalidad y en orden segun la personalidad. */
-    private fun parseMon(d: ByteArray, o: Int, @Suppress("UNUSED_PARAMETER") tid: Int, party: Boolean): SaveMon? {
+    internal fun parseMon(d: ByteArray, o: Int, @Suppress("UNUSED_PARAMETER") tid: Int, party: Boolean): SaveMon? {
         val pid = u32le(d, o); val otId = u32le(d, o + 4)
         if (pid == 0 && otId == 0) return null
         val key = pid xor otId
@@ -302,6 +305,86 @@ private object Gen3Reader {
         // EVs guardados como PS, Atk, Def, Vel, At.Esp, Def.Esp
         val evs = intArrayOf(e0 and 0xFF, (e0 ushr 8) and 0xFF, (e0 ushr 16) and 0xFF, e1 and 0xFF, (e1 ushr 8) and 0xFF, (e0 ushr 24) and 0xFF)
         val stats = if (party) intArrayOf(u16le(d, o + 0x58), u16le(d, o + 0x5A), u16le(d, o + 0x5C), u16le(d, o + 0x60), u16le(d, o + 0x62), u16le(d, o + 0x5E)) else null
-        return SaveMon(dex, gba3Text(d, o + 8, 10), level, shiny, egg, stats, ivs, evs, Integer.remainderUnsigned(pid, 25), pid)
+        return SaveMon(dex, gba3Text(d, o + 8, 10), level, shiny, egg, stats, ivs, evs, Integer.remainderUnsigned(pid, 25), pid,
+            if (party) u16le(d, o + 0x56) else -1, if (party) u8(d, o + 0x50) else 0)
+    }
+}
+
+
+/** Lectura en vivo del equipo desde la RAM del emulador (mismos formatos que el guardado). */
+object LivePokemon {
+    /** Gen 3: [raw] = n * 100 bytes del equipo en RAM. null si algun Pokemon no valida su suma de comprobacion. */
+    fun gen3Party(raw: ByteArray, n: Int): List<SaveMon>? {
+        val out = ArrayList<SaveMon>()
+        for (i in 0 until n) out.add(Gen3Reader.parseMon(raw, i * 100, 0, true) ?: return null)
+        return out
+    }
+
+    class Found(val gen: Int, val off: Int)
+
+    private fun hpOk(hp: Int, max: Int) = max in 4..999 && hp <= max
+
+    private fun check1(w: ByteArray, p: Int, n: Int): Boolean {
+        for (i in 0 until n) {
+            val sp = u8(w, p + 1 + i)
+            if (Species.fromGen1(sp) == 0) return false
+            val m = p + 8 + i * 44
+            if (u8(w, m) != sp) return false
+            val lv = u8(w, m + 0x21)
+            if (lv !in 1..100 || !hpOk(u16be(w, m + 1), u16be(w, m + 0x22))) return false
+            if (u8(w, m + 4) and 0x80 != 0) return false
+        }
+        return true
+    }
+
+    private fun check2(w: ByteArray, p: Int, n: Int): Boolean {
+        for (i in 0 until n) {
+            val sp = u8(w, p + 1 + i)
+            val m = p + 8 + i * 48
+            val real = u8(w, m)
+            if (real !in 1..251 || (sp != real && sp != 0xFD)) return false
+            val lv = u8(w, m + 0x1F)
+            if (lv !in 1..100 || !hpOk(u16be(w, m + 0x22), u16be(w, m + 0x24))) return false
+        }
+        return true
+    }
+
+    /** Busca el equipo en la WRAM de Game Boy ([w] = 0xC000..0xDFFF). Funciona con cualquier idioma de Rojo/Azul/Amarillo/Oro/Plata/Cristal. */
+    fun findGb(w: ByteArray): Found? {
+        for (p in 0..(w.size - 430)) {
+            val n = u8(w, p)
+            if (n !in 1..6 || u8(w, p + 1 + n) != 0xFF) continue
+            if (check1(w, p, n)) return Found(1, p)
+            if (check2(w, p, n)) return Found(2, p)
+        }
+        return null
+    }
+
+    /** Lee el equipo en [f]; null si ya no es valido (la posicion cambio). */
+    fun parseGb(w: ByteArray, f: Found): List<SaveMon>? {
+        val p = f.off
+        val n = u8(w, p)
+        if (n > 6 || p + 430 > w.size) return null
+        if (n == 0) return emptyList()
+        if (f.gen == 1) {
+            if (!check1(w, p, n)) return null
+            return (0 until n).map { i ->
+                val m = p + 8 + i * 44
+                SaveMon(Species.fromGen1(u8(w, p + 1 + i)), gbText(w, p + 338 + i * 11, 11), u8(w, m + 0x21), false, false,
+                    stats = intArrayOf(u16be(w, m + 0x22), u16be(w, m + 0x24), u16be(w, m + 0x26), u16be(w, m + 0x2A), u16be(w, m + 0x2A), u16be(w, m + 0x28)),
+                    hp = u16be(w, m + 1), status = u8(w, m + 4))
+            }
+        }
+        if (!check2(w, p, n)) return null
+        return (0 until n).map { i ->
+            val m = p + 8 + i * 48
+            val sh = run {
+                val a = u8(w, m + 0x15); val b = u8(w, m + 0x16)
+                (a and 15) == 10 && (b shr 4) == 10 && (b and 15) == 10 && (a shr 4) in intArrayOf(2, 3, 6, 7, 10, 11, 14, 15)
+            }
+            SaveMon(u8(w, m), gbText(w, p + 296 + 66 + i * 11, 11), u8(w, m + 0x1F), sh, u8(w, p + 1 + i) == 0xFD,
+                stats = intArrayOf(u16be(w, m + 0x24), u16be(w, m + 0x26), u16be(w, m + 0x28), u16be(w, m + 0x2C), u16be(w, m + 0x2E), u16be(w, m + 0x2A)),
+                hp = u16be(w, m + 0x22), status = u8(w, m + 0x20))
+        }
     }
 }

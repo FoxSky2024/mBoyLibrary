@@ -1,3 +1,9 @@
+## 1.36.0
+- Segunda pantalla tactil en vertical (como PokeDaisy): bajo el juego, con pestañas Inicio (equipo en vivo con PS, estado y sprites + Guardar/Cargar/Captura/Menu), Pokedex y cajas, Logros y Ajustes del emulador (filtro, escala, brillo, volumen, avance rapido, FPS, opacidad de botones).
+- Personalizable: altura, transparencia y pestañas visibles; se puede ocultar en Ajustes > Guardado.
+- Equipo en vivo leido de la RAM: GBA en ingles (Rubi, Zafiro, Esmeralda, Rojo Fuego, Verde Hoja) y Game Boy / Color de cualquier idioma (Rojo/Azul/Amarillo, Oro/Plata/Cristal). Si no se puede leer, muestra el equipo del ultimo guardado.
+- Verificado con guardados reales de Pokemon Rojo (ES) y Cristal: suma de comprobacion y nombre del entrenador correctos.
+
 ## 1.35.0
 - Ficha del juego rediseñada (pantallas anchas): cartucho 3D real (arrastra para girarlo en todas direcciones) ocupando todo el lado izquierdo, toda la informacion a la derecha y el trailer del juego como fondo (sin sonido, en bucle, solo con Wi-Fi; se puede apagar en Ajustes).
 - Orden de arranque: pantalla de carga, luego "¿Quien juega?" (siempre, aunque haya un solo usuario) y por ultimo el permiso de archivos solo la primera vez.

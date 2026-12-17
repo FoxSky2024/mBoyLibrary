@@ -35,7 +35,7 @@ import app.gbalibrary.savedata.Species
 /** Panel "Pokémon" de la ficha del juego: datos leidos del guardado (solo lectura). */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun PokePanel(game: Game, s: PokeSave) {
+fun PokePanel(game: Game, s: PokeSave, only: Int = 0) { // only: 0 todo, 1 sin logros, 2 solo logros
     val p = LocalPalette.current
     var filter by remember { mutableIntStateOf(0) } // 0 todos, 1 capturados, 2 faltan
     var dexSel by remember { mutableIntStateOf(0) }
@@ -43,7 +43,7 @@ fun PokePanel(game: Game, s: PokeSave) {
     if (dexSel > 0) DexEntryDialog(dexSel, s, { dexSel = 0 })
     monSel?.let { MonDialog(it, s.gen, { monSel = null }) }
 
-    SectionCard("Entrenador") {
+    if (only != 2) SectionCard("Entrenador") {
         Text("${s.trainer.ifBlank { "—" }} · ${s.version}", color = p.text, fontWeight = FontWeight.Bold)
         val hrs = s.playMinutes / 60
         val parts = ArrayList<String>()
@@ -53,7 +53,7 @@ fun PokePanel(game: Game, s: PokeSave) {
         Hint("Datos leídos del archivo de guardado. Se actualizan cuando guardas dentro del juego.")
     }
 
-    SectionCard("Pokédex") {
+    if (only != 2) SectionCard("Pokédex") {
         val frac = s.ownedCount.toFloat() / s.dexMax
         Text("Capturados ${s.ownedCount}/${s.dexMax}  ·  Vistos ${s.seenCount}", color = p.text, fontWeight = FontWeight.Bold)
         Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(p.card)) {
@@ -91,11 +91,11 @@ fun PokePanel(game: Game, s: PokeSave) {
         }
     }
 
-    SectionCard("Equipo") {
+    if (only != 2) SectionCard("Equipo") {
         if (s.party.isEmpty()) Hint("Sin equipo todavía.") else s.party.forEach { MonRow(it, s.gen) { monSel = it } }
     }
 
-    SectionCard("Cajas del PC") {
+    if (only != 2) SectionCard("Cajas del PC") {
         val any = s.boxes.any { it.isNotEmpty() }
         if (!any) Hint("Las cajas están vacías.")
         var sel by remember { mutableIntStateOf(s.boxes.indexOfFirst { it.isNotEmpty() }.coerceAtLeast(0)) }
@@ -124,7 +124,7 @@ fun PokePanel(game: Game, s: PokeSave) {
         }
     }
 
-    SectionCard("Logros de este juego") {
+    if (only != 1) SectionCard("Logros de este juego") {
         val defs = remember(s) { PokeAchievements.defs(s.gen) }
         val done = defs.count { Profile.pokeUnlocked.containsKey("${game.id}|${it.key}") || it.test(s) }
         Text("$done/${defs.size}", color = p.text, fontWeight = FontWeight.Bold)

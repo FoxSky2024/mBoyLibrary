@@ -31,6 +31,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -583,9 +585,11 @@ class EmulatorActivity : ComponentActivity() {
             }
         }
 
+        val dockOn = portrait && Settings.dockOn.value && app.gbalibrary.ui.systemOf(game) != "DS"
         Box(Modifier.fillMaxSize().background(Color.Black)) {
+          androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
             AndroidView(
-                modifier = Modifier.fillMaxSize(),
+                modifier = if (dockOn) Modifier.fillMaxWidth().fillMaxHeight(0.32f) else Modifier.fillMaxSize(),
                 factory = { ctx ->
                     GbaGlView(ctx).also {
                         glView = it
@@ -602,6 +606,17 @@ class EmulatorActivity : ComponentActivity() {
                     v.blur = if (app.gbalibrary.ui.DiscNav.open.value) 1f else 0f
                 },
             )
+            if (dockOn) app.gbalibrary.ui.GameDock(
+                game,
+                app.gbalibrary.ui.DockActions(
+                    quickSave = { doSave("quick") },
+                    quickLoad = { doQuickLoad() },
+                    screenshot = { doScreenshot() },
+                    menu = { setMenu(true) },
+                ),
+                Modifier.fillMaxWidth().fillMaxHeight(Settings.dockHeight.floatValue),
+            )
+          }
 
             if (!Settings.pipOnTop.value) PipOverlay()
             Controls(eng)
