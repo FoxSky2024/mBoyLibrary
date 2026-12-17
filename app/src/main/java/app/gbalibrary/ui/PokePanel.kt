@@ -15,6 +15,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.clickable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -36,6 +38,10 @@ import app.gbalibrary.savedata.Species
 fun PokePanel(game: Game, s: PokeSave) {
     val p = LocalPalette.current
     var filter by remember { mutableIntStateOf(0) } // 0 todos, 1 capturados, 2 faltan
+    var dexSel by remember { mutableIntStateOf(0) }
+    var monSel by remember { mutableStateOf<SaveMon?>(null) }
+    if (dexSel > 0) DexEntryDialog(dexSel, s, { dexSel = 0 })
+    monSel?.let { MonDialog(it, s.gen, { monSel = null }) }
 
     SectionCard("Entrenador") {
         Text("${s.trainer.ifBlank { "—" }} · ${s.version}", color = p.text, fontWeight = FontWeight.Bold)
@@ -68,7 +74,7 @@ fun PokePanel(game: Game, s: PokeSave) {
                     val seen = own || s.seen[n]
                     val label = "#" + n.toString().padStart(3, '0') + " " + if (seen) Species.name(n) else "???"
                     Row(
-                        Modifier.weight(1f).clip(RoundedCornerShape(6.dp))
+                        Modifier.weight(1f).clip(RoundedCornerShape(6.dp)).clickable(enabled = seen) { dexSel = n }
                             .background(if (own) p.accent.copy(alpha = 0.18f) else p.card.copy(alpha = 0.5f)).padding(horizontal = 4.dp, vertical = 3.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -86,7 +92,7 @@ fun PokePanel(game: Game, s: PokeSave) {
     }
 
     SectionCard("Equipo") {
-        if (s.party.isEmpty()) Hint("Sin equipo todavía.") else s.party.forEach { MonRow(it, s.gen) }
+        if (s.party.isEmpty()) Hint("Sin equipo todavía.") else s.party.forEach { MonRow(it, s.gen) { monSel = it } }
     }
 
     SectionCard("Cajas del PC") {
@@ -104,7 +110,7 @@ fun PokePanel(game: Game, s: PokeSave) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     row.forEach { m ->
                         Column(
-                            Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).background(if (m.shiny) Color(0x33FFD54F) else p.card).padding(vertical = 4.dp),
+                            Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).clickable { monSel = m }.background(if (m.shiny) Color(0x33FFD54F) else p.card).padding(vertical = 4.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             if (m.egg) Text("🥚", fontSize = 24.sp, modifier = Modifier.size(44.dp)) else PokeSprite(m.dex, 44.dp, shiny = m.shiny)
@@ -136,9 +142,9 @@ fun PokePanel(game: Game, s: PokeSave) {
 }
 
 @Composable
-private fun MonRow(m: SaveMon, gen: Int) {
+private fun MonRow(m: SaveMon, gen: Int, onClick: () -> Unit) {
     val p = LocalPalette.current
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(p.card).padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).background(p.card).padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
         if (!m.egg) PokeSprite(m.dex, 40.dp, shiny = m.shiny)
         Column(Modifier.weight(1f).padding(start = 6.dp)) {
             val title = if (m.egg) "Huevo" else m.nick.ifBlank { m.name }

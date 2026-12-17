@@ -5,8 +5,19 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 /** Un Pokemon leido de un archivo de guardado. [level] = 0 si el formato no lo guarda (cajas de Gen 3). */
-data class SaveMon(val dex: Int, val nick: String, val level: Int, val shiny: Boolean, val egg: Boolean) {
+data class SaveMon(
+    val dex: Int, val nick: String, val level: Int, val shiny: Boolean, val egg: Boolean,
+    /** Estadisticas reales del Pokemon (solo equipo), orden PS, Atk, Def, At.Esp, Def.Esp, Vel. */
+    val stats: IntArray? = null,
+    /** IVs / EVs en el mismo orden (Gen 3). */
+    val ivs: IntArray? = null, val evs: IntArray? = null,
+    /** Naturaleza 0..24 (Gen 3) o -1. */
+    val nature: Int = -1,
+    /** Personalidad (Gen 3) o 0. */
+    val pid: Int = 0,
+) {
     val name: String get() = Species.name(dex)
+    val natureName: String get() = Species.NATURES.getOrNull(nature) ?: ""
 }
 
 /** Datos de un guardado de Pokemon (Gen 1, 2 o 3), solo lectura. */
@@ -51,6 +62,7 @@ object PokeSaves {
 }
 
 private fun u8(d: ByteArray, o: Int) = d[o].toInt() and 0xFF
+private fun u16be(d: ByteArray, o: Int) = (u8(d, o) shl 8) or u8(d, o + 1)
 private fun u16le(d: ByteArray, o: Int) = u8(d, o) or (u8(d, o + 1) shl 8)
 private fun u32le(d: ByteArray, o: Int) = u16le(d, o) or (u16le(d, o + 2) shl 16)
 private fun bit(d: ByteArray, base: Int, n: Int) = (u8(d, base + (n shr 3)) shr (n and 7)) and 1 == 1
@@ -118,7 +130,8 @@ private object Gen1Reader {
             val dex = Species.fromGen1(u8(d, 0x2F2D + i))
             if (dex == 0) return null
             val m = 0x2F34 + i * 44
-            party.add(SaveMon(dex, gbText(d, 0x307E + i * 11, 11), u8(d, m + 0x21), false, false))
+            party.add(SaveMon(dex, gbText(d, 0x307E + i * 11, 11), u8(d, m + 0x21), false, false,
+                stats = intArrayOf(u16be(d, m + 0x22), u16be(d, m + 0x24), u16be(d, m + 0x26), u16be(d, m + 0x2A), u16be(d, m + 0x2A), u16be(d, m + 0x28))))
         }
         val cur = u8(d, 0x284C) and 0x7F
         val boxes = ArrayList<List<SaveMon>>()
@@ -175,7 +188,8 @@ private object Gen2Reader {
             val m = l.party + 8 + i * 48
             val dex = u8(d, m)
             if (dex !in 1..251) continue
-            party.add(SaveMon(dex, gbText(d, l.party + 296 + 66 + i * 11, 11), u8(d, m + 0x1F), shiny(d, m), u8(d, l.party + 1 + i) == 0xFD))
+            party.add(SaveMon(dex, gbText(d, l.party + 296 + 66 + i * 11, 11), u8(d, m + 0x1F), shiny(d, m), u8(d, l.party + 1 + i) == 0xFD,
+                stats = intArrayOf(u16be(d, m + 0x24), u16be(d, m + 0x26), u16be(d, m + 0x28), u16be(d, m + 0x2C), u16be(d, m + 0x2E), u16be(d, m + 0x2A))))
         }
         val cur = u8(d, l.curBoxNum) and 0x0F
         val boxes = ArrayList<List<SaveMon>>()
@@ -281,6 +295,13 @@ private object Gen3Reader {
         val egg = (data[m + 1] ushr 30) and 1 == 1
         val shiny = (((otId and 0xFFFF) xor (otId ushr 16) xor (pid and 0xFFFF) xor (pid ushr 16)) and 0xFFFF) < 8
         val level = if (party) u8(d, o + 0x54) else 0
-        return SaveMon(dex, gba3Text(d, o + 8, 10), level, shiny, egg)
+        val ivw = data[m + 1]
+        val ivs = intArrayOf(ivw and 31, (ivw ushr 5) and 31, (ivw ushr 10) and 31, (ivw ushr 20) and 31, (ivw ushr 25) and 31, (ivw ushr 15) and 31)
+        val e = order.indexOf('E') * 3
+        val e0 = data[e]; val e1 = data[e + 1]
+        // EVs guardados como PS, Atk, Def, Vel, At.Esp, Def.Esp
+        val evs = intArrayOf(e0 and 0xFF, (e0 ushr 8) and 0xFF, (e0 ushr 16) and 0xFF, e1 and 0xFF, (e1 ushr 8) and 0xFF, (e0 ushr 24) and 0xFF)
+        val stats = if (party) intArrayOf(u16le(d, o + 0x58), u16le(d, o + 0x5A), u16le(d, o + 0x5C), u16le(d, o + 0x60), u16le(d, o + 0x62), u16le(d, o + 0x5E)) else null
+        return SaveMon(dex, gba3Text(d, o + 8, 10), level, shiny, egg, stats, ivs, evs, Integer.remainderUnsigned(pid, 25), pid)
     }
 }

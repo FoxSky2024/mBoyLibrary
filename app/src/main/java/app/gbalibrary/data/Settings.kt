@@ -13,6 +13,7 @@ object Settings {
     // Video
     /** Guardado automatico al salir / cada minuto (apagado por defecto: la partida se guarda cuando el jugador quiere). */
     val autoSave = mutableStateOf(false)
+    val trailerBg = mutableStateOf(true)
     val filter = mutableIntStateOf(0) // 0 pixel perfect, 1 suave, 2 CRT
     val brightness = mutableFloatStateOf(1f)
     val scale = mutableIntStateOf(0)
@@ -120,6 +121,7 @@ object Settings {
     private fun readAll(p: SharedPreferences) {
         filter.intValue = p.getInt("filter", 0)
         autoSave.value = p.getBoolean("autoSave", false)
+        trailerBg.value = p.getBoolean("trailerBg", true)
         brightness.floatValue = p.getFloat("brightness", 1f)
         scale.intValue = p.getInt("scale", 0)
         showFps.value = p.getBoolean("showFps", false)
@@ -182,6 +184,7 @@ object Settings {
         appCtx?.let { Persist.touch(it) } // espejo en GBALibrary/config.json
     }
 
+    fun setTrailerBg(v: Boolean) { trailerBg.value = v; edit { putBoolean("trailerBg", v) } }
     fun setAutoSave(v: Boolean) { autoSave.value = v; edit { putBoolean("autoSave", v) } }
     fun setFilter(v: Int) { filter.intValue = v; edit { putInt("filter", v) } }
     fun setBrightness(v: Float) { brightness.floatValue = v; edit { putFloat("brightness", v) } }

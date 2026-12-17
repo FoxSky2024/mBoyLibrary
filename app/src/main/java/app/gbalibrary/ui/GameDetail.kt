@@ -107,63 +107,89 @@ fun GameDetail(
 
     val front = rememberBitmap(game, "front")
     val steamGreen = Color(0xFF5BA32B)
-    Box(Modifier.fillMaxSize()) {
+
+    val titleBlock: @Composable () -> Unit = {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(game.title, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black, lineHeight = 28.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Ds.GapL)) {
+                SystemBadge(systemOf(game))
+                Text(formatSize(game.sizeBytes), color = Color.White.copy(alpha = 0.7f), fontSize = Ds.LabelSp.sp, maxLines = 1)
+            }
+        }
+    }
+    val playBar: @Composable () -> Unit = {
+        Row(
+            Modifier.fillMaxWidth().background(p.card.copy(alpha = 0.85f)).padding(Ds.Pad),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Box(
+                Modifier.clip(RoundedCornerShape(4.dp)).background(steamGreen).clickable(onClick = onPlay).padding(horizontal = 26.dp, vertical = 12.dp),
+                contentAlignment = Alignment.Center,
+            ) { Text("▶  JUGAR", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Black, maxLines = 1) }
+            if (hasAuto) AppButton("Continuar", { onPlaySlot("auto") })
+            Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                StatBlock("TIEMPO JUGADO", formatPlayTime(game.playSeconds))
+                StatBlock("ÚLTIMA VEZ", formatAgo(game.lastPlayed))
+                StatBlock("ABIERTO", "${game.launches}")
+            }
+        }
+    }
+    val tabsAndPanel: @Composable () -> Unit = {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Ds.Pad, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AppChip("Resumen", panel == DetailPanel.INFO, { panel = DetailPanel.INFO })
+            AppChip("Guardados", panel == DetailPanel.SAVES, { panel = DetailPanel.SAVES })
+            if (pokeSave != null) AppChip("Pokémon", panel == DetailPanel.POKEMON, { panel = DetailPanel.POKEMON })
+            AppChip("Ajustes", panel == DetailPanel.SETTINGS, { panel = DetailPanel.SETTINGS })
+        }
+        Column(Modifier.fillMaxWidth().padding(horizontal = Ds.Pad), verticalArrangement = Arrangement.spacedBy(Ds.GapL)) {
+            if (autoOn && !hasAuto && panel == DetailPanel.INFO) Hint("Aún no hay partida automática: JUGAR empieza desde el principio y se guarda solo al salir.")
+            when (panel) {
+                DetailPanel.INFO -> InfoPanel(game)
+                DetailPanel.SAVES -> SavesPanel(game, onPlaySlot)
+                DetailPanel.POKEMON -> pokeSave?.let { PokePanel(game, it) }
+                DetailPanel.SETTINGS -> SettingsPanel(
+                    game, vm, actions, collections, note, { note = it }, newCollection, { newCollection = it },
+                    onRename = { renaming = true }, onUrl = { urlDialog = true }, onRemove = { confirmRemove = true },
+                )
+            }
+            Box(Modifier.height(24.dp))
+        }
+    }
+
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val wide = maxWidth > maxHeight && maxWidth >= 560.dp
         art?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
-        Box(Modifier.fillMaxSize().background(p.bg.copy(alpha = if (art != null) 0.9f else 1f)))
+        if (wide) front?.let { if (art == null) Image(it, null, Modifier.fillMaxSize().blur(40.dp), contentScale = ContentScale.Crop) }
+        TrailerBackground(game, Modifier.fillMaxSize())
+        Box(Modifier.fillMaxSize().background(p.bg.copy(alpha = if (wide) 0.72f else if (art != null) 0.9f else 1f)))
 
         Column(Modifier.fillMaxSize()) {
             ScreenHeader(title = "Ficha del juego", onBack = onBack)
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                // Cabecera tipo Steam: arte desenfocado de fondo, portada a la izquierda y titulo a la derecha
-                Box(Modifier.fillMaxWidth().height(200.dp).clipToBounds()) {
-                    front?.let { Image(it, null, Modifier.fillMaxSize().blur(28.dp), contentScale = ContentScale.Crop) }
-                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.25f), p.bg))))
-                    Row(Modifier.fillMaxSize().padding(Ds.Pad), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Cover3D(game, Modifier.width(110.dp))
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(game.title, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black, lineHeight = 28.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Ds.GapL)) {
-                                SystemBadge(systemOf(game))
-                                Text(formatSize(game.sizeBytes), color = Color.White.copy(alpha = 0.7f), fontSize = Ds.LabelSp.sp, maxLines = 1)
-                            }
+            if (wide) {
+                Row(Modifier.fillMaxSize()) {
+                    // izquierda: cartucho 3D ocupando todo el lado
+                    Box(Modifier.weight(0.42f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                        Cart3D(game, Modifier.fillMaxSize().padding(12.dp))
+                    }
+                    // derecha: toda la informacion
+                    Column(Modifier.weight(0.58f).fillMaxHeight().verticalScroll(rememberScrollState())) {
+                        Box(Modifier.fillMaxWidth().padding(Ds.Pad)) { titleBlock() }
+                        playBar()
+                        tabsAndPanel()
+                    }
+                }
+            } else {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                    Box(Modifier.fillMaxWidth().height(200.dp).clipToBounds()) {
+                        front?.let { Image(it, null, Modifier.fillMaxSize().blur(28.dp), contentScale = ContentScale.Crop) }
+                        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.25f), p.bg))))
+                        Row(Modifier.fillMaxSize().padding(Ds.Pad), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            Cover3D(game, Modifier.width(110.dp))
+                            Box(Modifier.weight(1f)) { titleBlock() }
                         }
                     }
-                }
-                // Barra de juego: boton verde grande + estadisticas
-                Row(
-                    Modifier.fillMaxWidth().background(p.card).padding(Ds.Pad),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    Box(
-                        Modifier.clip(RoundedCornerShape(4.dp)).background(steamGreen).clickable(onClick = onPlay).padding(horizontal = 26.dp, vertical = 12.dp),
-                        contentAlignment = Alignment.Center,
-                    ) { Text("▶  JUGAR", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Black, maxLines = 1) }
-                    if (hasAuto) AppButton("Continuar", { onPlaySlot("auto") })
-                    Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                        StatBlock("TIEMPO JUGADO", formatPlayTime(game.playSeconds))
-                        StatBlock("ÚLTIMA VEZ", formatAgo(game.lastPlayed))
-                        StatBlock("ABIERTO", "${game.launches}")
-                    }
-                }
-                // Pestañas
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Ds.Pad, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AppChip("Resumen", panel == DetailPanel.INFO, { panel = DetailPanel.INFO })
-                    AppChip("Guardados", panel == DetailPanel.SAVES, { panel = DetailPanel.SAVES })
-                    if (pokeSave != null) AppChip("Pokémon", panel == DetailPanel.POKEMON, { panel = DetailPanel.POKEMON })
-                    AppChip("Ajustes", panel == DetailPanel.SETTINGS, { panel = DetailPanel.SETTINGS })
-                }
-                Column(Modifier.fillMaxWidth().padding(horizontal = Ds.Pad), verticalArrangement = Arrangement.spacedBy(Ds.GapL)) {
-                    if (autoOn && !hasAuto && panel == DetailPanel.INFO) Hint("Aún no hay partida automática: JUGAR empieza desde el principio y se guarda solo al salir.")
-                    when (panel) {
-                        DetailPanel.INFO -> InfoPanel(game)
-                        DetailPanel.SAVES -> SavesPanel(game, onPlaySlot)
-                        DetailPanel.POKEMON -> pokeSave?.let { PokePanel(game, it) }
-                        DetailPanel.SETTINGS -> SettingsPanel(
-                            game, vm, actions, collections, note, { note = it }, newCollection, { newCollection = it },
-                            onRename = { renaming = true }, onUrl = { urlDialog = true }, onRemove = { confirmRemove = true },
-                        )
-                    }
-                    Box(Modifier.height(24.dp))
+                    playBar()
+                    tabsAndPanel()
                 }
             }
         }
