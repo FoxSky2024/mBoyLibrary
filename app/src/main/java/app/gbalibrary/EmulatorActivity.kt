@@ -227,6 +227,7 @@ class EmulatorActivity : ComponentActivity() {
                 }
             },
             savePath = File(DataDir.saves(this), "${game.id}.sav").path,
+            autoStatePath = statePath("auto"),
             onError = { msg ->
                 runOnUiThread {
                     Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
@@ -352,6 +353,12 @@ class EmulatorActivity : ComponentActivity() {
         if (!isFinishing && Settings.musicInGame.value) Music.pause() // la app pasa a segundo plano
     }
 
+    override fun onStop() {
+        super.onStop()
+        // Sincrono: el progreso queda en disco antes de que Android pueda congelar o cerrar la app.
+        engine?.autoSaveSync()
+    }
+
     override fun onDestroy() {
         super.onDestroy()
         ticker.removeCallbacks(flushRunnable)
@@ -365,6 +372,8 @@ class EmulatorActivity : ComponentActivity() {
         private var beats = 0
         override fun run() {
             flushPlayTime()
+            // Cada minuto, copia de seguridad de la partida (por si el telefono se apaga o la app se cierra de golpe).
+            if (++beats % 2 == 0 && !menuOpen.value) engine?.autoSave()
             ticker.postDelayed(this, 30_000L)
         }
     }
@@ -661,8 +670,6 @@ class EmulatorActivity : ComponentActivity() {
                     modifier = Modifier.align(Alignment.TopCenter).padding(top = 6.dp),
                 )
             }
-
-            app.gbalibrary.ui.CompanionOverlay(Modifier.fillMaxSize())
 
             if (menuOpen.value) {
                 GameMenu(

@@ -22,7 +22,7 @@ object Covers {
 
     fun coverFile(ctx: Context, id: String) = File(dir(ctx), "$id.cover.jpg")
     fun backgroundFile(ctx: Context, id: String) = File(dir(ctx), "$id.bg.jpg")
-    fun avatarFile(ctx: Context) = File(dir(ctx), "avatar.jpg")
+    fun avatarFile(ctx: Context) = DataDir.avatarFile(ctx)
     fun libraryBgFile(ctx: Context) = File(dir(ctx), "library_bg.jpg")
 
     /** Lee la imagen de [uri], la reduce a un maximo de [maxSide] px y la guarda como JPEG en [dest]. */

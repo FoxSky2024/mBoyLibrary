@@ -53,6 +53,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.gbalibrary.data.Settings
+import app.gbalibrary.data.Users
 import app.gbalibrary.input.PadInput
 import java.net.URLDecoder
 import kotlin.math.roundToInt
@@ -83,12 +84,17 @@ fun SettingsScreen(vm: LibraryViewModel, actions: LibraryActions, onBack: () -> 
                 horizontalArrangement = Arrangement.spacedBy(20.dp),
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    UsersSection()
                     ProfileSection(actions)
                     ScaleSection()
                     AppearanceSection(actions)
                     InterfaceSection()
                     ShelfDeckSection()
                     AnimationsSection()
+                    Section("Guardado") {
+                        ToggleRow("Guardado automático", Settings.autoSave.value) { Settings.setAutoSave(it) }
+                        Text("Si lo activas, al salir (y cada minuto) se guarda un estado y puedes continuar con CONTINUAR. Apagado, solo se guarda cuando tú lo decides.", color = LocalPalette.current.dim, fontSize = 12.sp)
+                    }
                     Section("Imagen") { VideoSettings() }
                     PipSection(actions)
                 }
@@ -130,6 +136,42 @@ fun SettingsScreen(vm: LibraryViewModel, actions: LibraryActions, onBack: () -> 
 private fun Modifier.aspectRatioCompat(r: Float): Modifier = this.then(Modifier.aspectRatio(r))
 
 // ---------- Secciones ----------
+
+@Composable
+private fun UsersSection() {
+    val ctx = LocalContext.current
+    val p = LocalPalette.current
+    var creating by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf<app.gbalibrary.data.AppUser?>(null) }
+    Section("Usuarios") {
+        Text("Cada usuario tiene su propia biblioteca, partidas, estados, capturas y logros. Se elige al abrir la app.", color = p.dim, fontSize = 12.sp)
+        Users.list.forEach { u ->
+            val sel = u.id == Users.activeId.value
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                UserAvatar(u, 40)
+                Text(u.name + if (sel) "  (activo)" else "", color = p.text, modifier = Modifier.weight(1f), maxLines = 1)
+                if (!sel) AppButton("Cambiar", { Users.switchTo(ctx, u.id) })
+                if (u.id != Users.MAIN) AppButton("Borrar", { confirmDelete = u }, kind = BtnKind.DANGER)
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AppButton("Nuevo usuario", { creating = true })
+            if (Users.list.size > 1) AppButton("Elegir usuario…", { Users.showPicker.value = true })
+        }
+    }
+    if (creating) NewUserDialog(onDismiss = { creating = false }) { n, c ->
+        val u = Users.add(n, c); creating = false; Users.switchTo(ctx, u.id)
+    }
+    confirmDelete?.let { u ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirmDelete = null },
+            title = { Text("¿Borrar a ${u.name}?") },
+            text = { Text("Se borran sus partidas, estados, capturas, biblioteca y logros. Las ROM no se tocan.") },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { Users.delete(ctx, u.id); confirmDelete = null }) { Text("Borrar") } },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmDelete = null }) { Text("Cancelar") } },
+        )
+    }
+}
 
 @Composable
 private fun ProfileSection(actions: LibraryActions) {

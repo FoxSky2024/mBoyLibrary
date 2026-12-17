@@ -56,11 +56,17 @@ object DataDir {
     fun root(ctx: Context): File = rootRef ?: init(ctx)
 
     fun games(ctx: Context) = sub(ctx, "Games")
-    fun saves(ctx: Context) = sub(ctx, "Saves")
-    fun states(ctx: Context) = sub(ctx, "States")
+    // Por usuario (el principal usa las carpetas de siempre; ver Users).
+    fun saves(ctx: Context) = userSub(ctx, "Saves")
+    fun states(ctx: Context) = userSub(ctx, "States")
     fun covers(ctx: Context) = sub(ctx, "Covers")
-    fun screenshots(ctx: Context) = sub(ctx, "Screenshots")
-    fun libraryJson(ctx: Context) = File(root(ctx), "library.json")
+    fun screenshots(ctx: Context) = userSub(ctx, "Screenshots")
+    fun libraryJson(ctx: Context) = File(userBase(ctx), "library.json")
+    /** Foto de un usuario (la del principal sigue en Covers/avatar.jpg). */
+    fun avatarFile(ctx: Context, id: String = Users.activeId.value): File =
+        if (id == Users.MAIN) File(covers(ctx), "avatar.jpg") else File(Users.baseDir(root(ctx), id), "avatar.jpg")
+    private fun userBase(ctx: Context): File { Users.init(ctx); return Users.baseDir(root(ctx)) }
+    private fun userSub(ctx: Context, name: String) = File(userBase(ctx), name).apply { mkdirs() }
     fun configJson(ctx: Context) = File(root(ctx), "config.json")
 
     private fun sub(ctx: Context, name: String) = File(root(ctx), name).apply { mkdirs() }

@@ -1,3 +1,8 @@
+## 1.32.0
+- Usuarios estilo Xbox: crea usuarios (nombre y color) y elige quien juega al abrir la app. Cada usuario tiene su propia biblioteca (favoritos, horas, progreso, notas), partidas (.sav), estados de guardado, capturas, foto y perfil/logros. Las ROM, portadas, ajustes y tienda se comparten. El usuario de siempre se conserva tal cual. Se gestionan en Ajustes > Usuarios.
+- Guardado automatico: vuelve como opcion en Ajustes > Guardado (apagado por defecto).
+- Se quita el panel "Equipo" de Pokemon (PokeDaisy).
+
 ## 1.31.1
 - Se quita la integracion de PS2 con emulador externo (no se lanzan emuladores de otras apps). El guardado manual sigue igual.
 

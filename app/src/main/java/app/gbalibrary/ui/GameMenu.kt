@@ -337,7 +337,7 @@ private fun WindowTab(a: MenuActions) {
 @Composable
 private fun ExitTab(a: MenuActions) {
     GmLabel("Salir al menu")
-    Text("La partida solo se guarda cuando tú lo decides: con Guardar estado aquí o con el guardado del propio juego.", color = LocalPalette.current.text)
+    Text(if (app.gbalibrary.data.Settings.autoSave.value) "Guardado automático activado: tu progreso se guarda al salir y se retoma al volver a entrar." else "Solo se guarda cuando tú lo decides: Guardar estado aquí o el guardado del propio juego. (Puedes activar el guardado automático en Ajustes.)", color = LocalPalette.current.text)
     Button(
         onClick = a.exit,
         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC62828)),

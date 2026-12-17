@@ -280,6 +280,13 @@ class MainActivity : ComponentActivity() {
                         app.gbalibrary.ui.LoadingScreen(5000, onDone = { app.gbalibrary.ui.Boot.shown = true; starting = false },
                             preload = { app.gbalibrary.ui.ShopCatalog.preloadImages(appCtx) })
                     }
+                    // selector de usuario: una vez por arranque si hay mas de un usuario, o cuando se pide desde Ajustes
+                    androidx.compose.runtime.LaunchedEffect(starting) {
+                        if (!starting && !app.gbalibrary.data.Users.picked && app.gbalibrary.data.Users.list.size > 1) app.gbalibrary.data.Users.showPicker.value = true
+                    }
+                    if (!starting && app.gbalibrary.data.Users.showPicker.value) {
+                        app.gbalibrary.ui.UserPicker(onDone = { app.gbalibrary.data.Users.showPicker.value = false })
+                    }
                     bootGame?.let { g ->
                         app.gbalibrary.ui.BootScreen(
                             game = g,

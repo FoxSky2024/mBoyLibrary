@@ -48,7 +48,8 @@ object Profile {
     fun init(ctx: Context) {
         if (sp != null) return
         appCtx = ctx.applicationContext
-        val p = ctx.applicationContext.getSharedPreferences("profile", Context.MODE_PRIVATE)
+        Users.init(ctx)
+        val p = ctx.applicationContext.getSharedPreferences(if (Users.isMain()) "profile" else "profile_${Users.activeId.value}", Context.MODE_PRIVATE)
         sp = p
         p.registerOnSharedPreferenceChangeListener(mirror)
         var pid = p.getString("id", "") ?: ""
