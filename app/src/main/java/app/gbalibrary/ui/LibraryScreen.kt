@@ -119,6 +119,7 @@ class LibraryActions(
     val pickLibraryBackground: () -> Unit,
     val pickMusic: () -> Unit,
     val pickMusicFolder: () -> Unit,
+    val pickArtFolder: () -> Unit = {},
     val pickSongImage: () -> Unit = {},
     val pickPipVideo: () -> Unit = {},
     val openDataFolder: () -> Unit = {},

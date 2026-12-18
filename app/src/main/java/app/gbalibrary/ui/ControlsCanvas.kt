@@ -80,14 +80,51 @@ fun ControlsCanvas(
         val ds = app.gbalibrary.emu.Native.hasXY
         if (ds) layout.ensureDsButtons()
         layout.ensureQuickButtons()
-        for (item in layout.items.toList()) {
-            if ((item.kind == Kind.X || item.kind == Kind.Y) && !ds && !editing) continue
-            val isSystem = item.kind == Kind.MENU
-            if (!isSystem && !showPad && !editing) continue
-            if (item.hidden && !editing) continue
-            PlacedItem(item, layout, engine, sw, sh, editing, live, onMenu, onQuick, speedLabel, onQuickLoad, onSpeedTap, onSpeedHold)
+        val dens = LocalDensity.current.density
+        val shown = layout.items.toList().filter { item ->
+            !((item.kind == Kind.X || item.kind == Kind.Y) && !ds && !editing) &&
+                (item.kind == Kind.MENU || showPad || editing) && !(item.hidden && !editing)
+        }
+        val db = DockLayout.bottom.floatValue
+        val adj = if (db > 0f && !editing) arrangeBelowDock(shown, sw, sh, db, dens) else null
+        for (item in shown) {
+            PlacedItem(item, layout, engine, sw, sh, editing, live, onMenu, onQuick, speedLabel, onQuickLoad, onSpeedTap, onSpeedHold, adj?.get(item))
         }
     }
+}
+
+/**
+ * Con la segunda pantalla bajo el juego, los controles de la mitad baja se meten en el hueco de debajo y se apartan
+ * entre si para que nunca se encimen (L/R, cruceta, A/B, Select/Start). Devuelve el centro en px de cada uno.
+ */
+private fun arrangeBelowDock(items: List<PadItem>, sw: Float, sh: Float, db: Float, dens: Float): java.util.IdentityHashMap<PadItem, Pair<Float, Float>> {
+    class B(val it: PadItem, val w: Float, val h: Float, var x: Float, var y: Float)
+    val top = db * sh
+    val gap = 4f * dens
+    val list = items.filter { it.y >= 0.5f }.map {
+        val k = Settings.padSize.floatValue * it.size
+        val w = Kind.baseW(it.kind) * k * dens; val h = Kind.baseH(it.kind) * k * dens
+        B(it, w, h, it.x * sw, top + (it.y - 0.5f) / 0.5f * (0.97f * sh - top))
+    }
+    repeat(60) {
+        for (i in list.indices) for (j in i + 1 until list.size) {
+            val a = list[i]; val b = list[j]
+            val dx = a.x - b.x; val dy = a.y - b.y
+            val ox = (a.w + b.w) / 2f + gap - kotlin.math.abs(dx)
+            val oy = (a.h + b.h) / 2f + gap - kotlin.math.abs(dy)
+            if (ox > 0f && oy > 0f) {
+                if (ox < oy) { val s = if (dx >= 0f) 1f else -1f; a.x += s * ox / 2f; b.x -= s * ox / 2f }
+                else { val s = if (dy >= 0f) 1f else -1f; a.y += s * oy / 2f; b.y -= s * oy / 2f }
+            }
+        }
+        for (b in list) {
+            b.x = b.x.coerceIn(b.w / 2f, (sw - b.w / 2f).coerceAtLeast(b.w / 2f))
+            b.y = b.y.coerceIn(top + b.h / 2f, (sh - b.h / 2f).coerceAtLeast(top + b.h / 2f))
+        }
+    }
+    val out = java.util.IdentityHashMap<PadItem, Pair<Float, Float>>()
+    list.forEach { out[it.it] = it.x to it.y }
+    return out
 }
 
 /** Con la segunda pantalla vertical activa: fraccion de alto que ocupan juego + segunda pantalla (0 = sin ella). */
@@ -108,6 +145,7 @@ private fun PlacedItem(
     onQuickLoad: () -> Unit,
     onSpeedTap: () -> Unit,
     onSpeedHold: (Boolean) -> Unit,
+    fixed: Pair<Float, Float>? = null,
 ) {
     val d = LocalDensity.current
     val k = Settings.padSize.floatValue * item.size
@@ -124,11 +162,8 @@ private fun PlacedItem(
     Box(
         Modifier
             .offset {
-                var fy = item.y
-                val db = DockLayout.bottom.floatValue
-                // con la segunda pantalla, los controles de la mitad baja (L, R, cruceta, botones) van debajo de ella
-                if (db > 0f && !editing && fy >= 0.5f) fy = (db + (fy - 0.5f) / 0.5f * (0.97f - db)).coerceAtLeast(db + hPx / 2f / sh)
-                IntOffset((item.x * sw - wPx / 2f).roundToInt(), (fy * sh - hPx / 2f).roundToInt())
+                if (fixed != null) IntOffset((fixed.first - wPx / 2f).roundToInt(), (fixed.second - hPx / 2f).roundToInt())
+                else IntOffset((item.x * sw - wPx / 2f).roundToInt(), (item.y * sh - hPx / 2f).roundToInt())
             }
             .size(wDp.dp, hDp.dp)
             .alpha(a),

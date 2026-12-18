@@ -126,6 +126,16 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+    private val pickArtFolder =
+        registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+            if (uri != null) {
+                keep(uri)
+                Settings.setMusicArtFolder(uri.toString())
+                app.gbalibrary.ui.ArtFolder.invalidate()
+                Music.reloadMeta(applicationContext)
+            }
+        }
+
     private val pickMusicFolder =
         registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
             if (uri != null) {
@@ -242,6 +252,7 @@ class MainActivity : ComponentActivity() {
             pickMusic = { pickMusicFile.launch(arrayOf("audio/*")) },
             pickPipVideo = { pickPipVideoFile.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)) },
             pickMusicFolder = { pickMusicFolder.launch(null) },
+            pickArtFolder = { pickArtFolder.launch(null) },
             pickSongImage = { pendingSongKey = Music.trackKey(); if (pendingSongKey.isNotEmpty()) launchImage(pickSongImageFile) },
             openDataFolder = { openDataFolder() },
             requestStorage = { requestStorage() },

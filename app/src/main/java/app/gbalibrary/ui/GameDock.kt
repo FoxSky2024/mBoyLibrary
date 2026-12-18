@@ -62,7 +62,7 @@ import java.util.Date
 import java.util.Locale
 
 /** Acciones que la segunda pantalla puede pedirle al emulador. */
-class DockActions(val quickSave: () -> Unit, val quickLoad: () -> Unit, val screenshot: () -> Unit, val menu: () -> Unit, val pickBg: () -> Unit, val saveMap: () -> Unit = {})
+class DockActions(val quickSave: () -> Unit, val quickLoad: () -> Unit, val screenshot: () -> Unit, val menu: () -> Unit, val pickBg: () -> Unit, val saveMap: () -> Unit = {}, val pickVideo: () -> Unit = {}, val pickSongImage: () -> Unit = {})
 
 /** Sube cuando el emulador guarda una captura del mapa de la region. */
 object DockMap { val stamp = mutableIntStateOf(0) }
@@ -75,6 +75,7 @@ private const val T_ACH = 4
 private const val T_SET = 5
 private const val T_MUSIC = 6
 private const val T_MAP = 7
+private const val T_VIDEO = 8
 
 /**
  * Segunda pantalla tactil bajo el juego (modo vertical), al estilo PokeDaisy: cada pestana es una sola pantalla con el
@@ -137,6 +138,8 @@ private fun DockBody(game: Game, actions: DockActions, modifier: Modifier) {
     val zoneLabel = zone?.let { if (zoneSlug != null) Encounters.pretty(zoneSlug) else "Sección ${it.section}" }
 
     val bits = Settings.dockTabs.intValue
+    val portraitNow = androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT
+    LaunchedEffect(Pip.kind.intValue) { if (Pip.kind.intValue == Pip.VIDEO && portraitNow) tab = T_VIDEO }
     val hasData = pokeSave != null
     val tabs = buildList {
         if (bits and 1 != 0) add(T_HOME to "Inicio")
@@ -146,6 +149,7 @@ private fun DockBody(game: Game, actions: DockActions, modifier: Modifier) {
         if (bits and 4 != 0 && hasData) add(T_ACH to "Logros")
         if (bits and 128 != 0 && isPoke) add(T_MAP to "Mapa")
         if (bits and 64 != 0) add(T_MUSIC to "Música")
+        if (bits and 256 != 0 && portraitNow) add(T_VIDEO to "Video")
         add(T_SET to "Ajustes")
     }
     val current = if (tabs.any { it.first == tab }) tab else tabs.first().first
@@ -179,7 +183,8 @@ private fun DockBody(game: Game, actions: DockActions, modifier: Modifier) {
                     T_BOX -> ps?.let { BoxTab(it) }
                     T_ZONES -> ZonesTab(ps, version!!, zoneSlug, zoneLabel)
                     T_MAP -> MapTab(game, actions)
-                    T_MUSIC -> MusicTab()
+                    T_MUSIC -> MusicTab(actions)
+                    T_VIDEO -> VideoTab(actions)
                     T_ACH -> ps?.let { AchTab(game, it) }
                     else -> SettingsTab(actions)
                 }
@@ -514,7 +519,7 @@ private fun ZonesTab(s: PokeSave?, version: String, zoneSlug: String?, zoneLabel
 }
 
 @Composable
-private fun MusicTab() {
+private fun MusicTab(actions: DockActions) {
     val p = LocalPalette.current
     val ctx = LocalContext.current.applicationContext
     var pos by remember { mutableIntStateOf(0) }
@@ -537,6 +542,7 @@ private fun MusicTab() {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 MiniChip("Reproductor", !showList) { showList = false }
                 MiniChip("Lista (${Music.trackCount()})", showList) { showList = true }
+                MiniChip("Portada", false) { actions.pickSongImage() }
             }
             Spacer(Modifier.height(3.dp))
             if (showList) {
@@ -568,6 +574,41 @@ private fun MusicTab() {
             }
         },
         leftWeight = 0.3f,
+    )
+}
+
+@Composable
+private fun VideoTab(actions: DockActions) {
+    val p = LocalPalette.current
+    val uri = Pip.ref.value
+    val on = Pip.kind.intValue == Pip.VIDEO && uri.isNotEmpty()
+    TwoPane(
+        left = {
+            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)).background(Color.Black), contentAlignment = Alignment.Center) {
+                if (on) key(uri) {
+                    androidx.compose.ui.viewinterop.AndroidView(
+                        factory = { c ->
+                            android.widget.VideoView(c).apply {
+                                layoutParams = android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
+                                setVideoURI(android.net.Uri.parse(uri))
+                                setOnPreparedListener { it.isLooping = true; start() }
+                                setOnErrorListener { _, _, _ -> Pip.close(); true }
+                            }
+                        },
+                        onRelease = { it.stopPlayback() },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else Text("Sin video", color = p.dim, fontSize = 11.sp)
+            }
+        },
+        right = {
+            Text("Video", color = p.text, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Dim("Elige un video de la galería (guía, mapa, tutorial…). Se ve aquí, sin tapar el juego.")
+            Spacer(Modifier.height(6.dp))
+            MiniButton("Elegir video") { actions.pickVideo() }
+            if (on) { Spacer(Modifier.height(4.dp)); MiniButton("Cerrar video") { Pip.close() } }
+        },
+        leftWeight = 0.62f,
     )
 }
 
@@ -767,7 +808,7 @@ private fun SettingsTab(actions: DockActions) {
                     else -> {
                         Setting("Altura", "${(Settings.dockHeight.floatValue * 100).toInt()}%") { SliderS(Settings.dockHeight.floatValue, 0.18f..0.45f) { Settings.setDockHeight(it) } }
                         val bits = Settings.dockTabs.intValue
-                        listOf(1 to "Inicio", 2 to "Pokédex", 16 to "Cajas", 32 to "Zonas", 4 to "Logros", 128 to "Mapa", 64 to "Música").forEach { (b, n) ->
+                        listOf(1 to "Inicio", 2 to "Pokédex", 16 to "Cajas", 32 to "Zonas", 4 to "Logros", 128 to "Mapa", 64 to "Música", 256 to "Video").forEach { (b, n) ->
                             Toggle("Pestaña $n", bits and b != 0) { Settings.setDockTabs(if (it) bits or b else bits and b.inv()) }
                         }
                         Toggle("Mostrar esta pantalla", true) { Settings.setDockOn(it) }

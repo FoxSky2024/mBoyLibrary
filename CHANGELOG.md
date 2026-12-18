@@ -1,3 +1,8 @@
+## 1.40.0
+- Los controles táctiles ya no se encimen cuando hay segunda pantalla (se reacomodan en el hueco de abajo)
+- Video flotante: ahora en la pestaña Video de la segunda pantalla (vertical)
+- Música: carpeta de imágenes para canciones sin portada (por nombre o automática); botón Portada en la segunda pantalla; la imagen manual se guarda por canción
+
 ## 1.39.0
 - Estadísticas en rombo (hexágono) en el equipo, cajas y Pokédex; entradas de la Pokédex con tarjeta (número, nombre, tipo, sprite)
 - Huevo dibujado; Zonas solo muestra la ruta actual, con porcentajes por método que suman 100%
