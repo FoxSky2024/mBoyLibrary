@@ -47,7 +47,7 @@ jobs:
         continue-on-error: true
         run: |
           mkdir -p /tmp/enc app/src/main/assets
-          seq 1 386 | xargs -P 16 -I{} sh -c 'curl -fsSL --retry 2 "https://raw.githubusercontent.com/PokeAPI/api-data/master/data/api/v2/pokemon/{}/encounters/index.json" | jq -r --arg n "{}" ".[] | .location_area.name as \$a | .version_details[] | select(.version.name|IN(\"red\",\"blue\",\"yellow\",\"gold\",\"silver\",\"crystal\",\"ruby\",\"sapphire\",\"emerald\",\"firered\",\"leafgreen\")) | [\$n, \$a, .version.name, .max_chance, (.encounter_details|map(.method.name)|unique|join(\"/\")), (.encounter_details|map(.min_level)|min), (.encounter_details|map(.max_level)|max)] | join(\";\")" > /tmp/enc/{}.txt || rm -f /tmp/enc/{}.txt'
+          seq 1 386 | xargs -P 16 -I{} sh -c 'curl -fsSL --retry 2 "https://raw.githubusercontent.com/PokeAPI/api-data/master/data/api/v2/pokemon/{}/encounters/index.json" | jq -r --arg n "{}" ".[] | .location_area.name as \$a | .version_details[] | select(.version.name|IN(\"red\",\"blue\",\"yellow\",\"gold\",\"silver\",\"crystal\",\"ruby\",\"sapphire\",\"emerald\",\"firered\",\"leafgreen\")) | .version.name as \$v | .encounter_details | group_by(.method.name)[] | [\$n, \$a, \$v, (map(.chance)|add), .[0].method.name, (map(.min_level)|min), (map(.max_level)|max)] | join(\";\")" > /tmp/enc/{}.txt || rm -f /tmp/enc/{}.txt'
           cat /tmp/enc/*.txt > app/src/main/assets/encounters.txt
           echo "Encuentros: $(wc -l < app/src/main/assets/encounters.txt)"; head -3 app/src/main/assets/encounters.txt
       - name: Download location ids (zone detection)

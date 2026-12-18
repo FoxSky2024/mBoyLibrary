@@ -705,17 +705,16 @@ class EmulatorActivity : ComponentActivity() {
             if (dockSide && !editing.value) {
                 var open by remember { mutableStateOf(false) }
                 val sideW = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp * 0.5f).dp
-                Row(Modifier.align(Alignment.CenterEnd).fillMaxHeight(), verticalAlignment = Alignment.CenterVertically) {
+                val shift by androidx.compose.animation.core.animateDpAsState(if (open) 0.dp else sideW, label = "side")
+                // la asa y el panel se mueven juntos; el panel solo existe mientras se ve
+                Row(Modifier.align(Alignment.CenterEnd).fillMaxHeight().offset(x = shift), verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         Modifier.width(26.dp).height(72.dp).clip(RoundedCornerShape(topStart = 12.dp, bottomStart = 12.dp))
                             .background(Color(0xCC2A1B4D)).clickable { open = !open },
                         contentAlignment = Alignment.Center,
                     ) { Text(if (open) "▶" else "◀", color = Color.White, fontSize = 14.sp) }
-                    androidx.compose.animation.AnimatedVisibility(
-                        open,
-                        enter = androidx.compose.animation.slideInHorizontally { it },
-                        exit = androidx.compose.animation.slideOutHorizontally { it },
-                    ) { app.gbalibrary.ui.GameDock(game, dockActions, Modifier.width(sideW).fillMaxHeight()) }
+                    if (open || shift < sideW) app.gbalibrary.ui.GameDock(game, dockActions, Modifier.width(sideW).fillMaxHeight())
+                    else Box(Modifier.width(sideW))
                 }
             }
             if (Settings.musicInGame.value && !editing.value && !dockOn && !dockSide) app.gbalibrary.ui.VinylOverlay(Modifier.fillMaxSize())

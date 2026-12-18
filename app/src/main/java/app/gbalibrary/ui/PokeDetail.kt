@@ -107,6 +107,7 @@ fun DexEntryDialog(dex: Int, s: PokeSave, onDismiss: () -> Unit) {
         title = { Text("#" + dex.toString().padStart(3, '0') + "  " + if (seen) Species.name(dex) else "???") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                DexHeader(dex, Species.name(dex), info?.types.orEmpty(), mine.any { it.shiny }, seen, p.accent, p.text)
                 if (seen) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) { PokeSprite(dex, 96.dp); Text("Normal", color = p.dim, fontSize = 10.sp) }
@@ -121,7 +122,7 @@ fun DexEntryDialog(dex: Int, s: PokeSave, onDismiss: () -> Unit) {
                 if (seen && info != null) {
                     TypeChips(info.types)
                     Text("Altura ${info.heightDm / 10f} m · Peso ${info.weightHg / 10f} kg", color = p.dim, fontSize = 12.sp)
-                    StatBars("Estadísticas base", info.stats, 255, p.accent)
+                    StatHex(info.stats, 150, -1, -1, p.accent, p.text)
                     Text("Total ${info.stats.sum()}", color = p.dim, fontSize = 11.sp)
                 } else if (seen) Text("Datos de especie no incluidos en esta compilación.", color = p.dim, fontSize = 11.sp)
                 mine.forEach { m ->
@@ -153,8 +154,8 @@ fun MonDialog(m: SaveMon, gen: Int, onDismiss: () -> Unit) {
                     if (m.shiny) Text("★ Shiny", color = Color(0xFFFFD54F), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     if (m.nature >= 0) Text("Naturaleza: ${m.natureName}", color = p.text, fontSize = 12.sp)
                     info?.let { TypeChips(it.types) }
-                    m.stats?.let { StatBars("Estadísticas actuales", it, 400, p.accent) }
-                    if (m.stats == null) info?.let { StatBars("Estadísticas base de la especie", it.stats, 255, p.accent) }
+                    m.stats?.let { StatHex(it, 300, m.nature, m.hp, p.accent, p.text) }
+                    if (m.stats == null) info?.let { StatHex(it.stats, 150, -1, -1, p.accent, p.text); Text("Estadísticas base de la especie", color = p.dim, fontSize = 10.sp) }
                     m.ivs?.let { StatBars("IV (0-31)", it, 31, Color(0xFF4CD964)) }
                     m.evs?.let { StatBars("EV (0-255)", it, 255, Color(0xFF64B5F6)) }
                     if (m.level == 0 && gen == 3) Text("Los Pokémon de las cajas de Gen 3 no guardan el nivel ni las estadísticas.", color = p.dim, fontSize = 10.sp)
