@@ -27,6 +27,19 @@ object Encounters {
         return out
     }
 
+    private var locs: Map<Int, String>? = null
+    /** Seccion del mapa de la region (RAM del juego) -> nombre de ubicacion de PokeAPI (o null). */
+    fun locationOf(ctx: Context, section: Int): String? {
+        val m = locs ?: try {
+            ctx.assets.open("locations.txt").bufferedReader().readLines().mapNotNull {
+                val p = it.split(';'); if (p.size == 2) (p[0].trim().toIntOrNull() ?: return@mapNotNull null) to p[1].trim() else null
+            }.toMap()
+        } catch (e: Exception) { emptyMap() }.also { locs = it }
+        return m[section]
+    }
+    fun areasAt(ctx: Context, version: String, slug: String): List<Pair<String, List<Enc>>> =
+        areas(ctx, version).filter { it.first == "$slug-area" || it.first.startsWith("$slug-") }
+
     fun available(ctx: Context): Boolean = load(ctx).isNotEmpty()
 
     /** Version de PokeAPI (red, blue, yellow, gold, silver, crystal, ruby, sapphire, emerald, firered, leafgreen) de un juego, o null. */

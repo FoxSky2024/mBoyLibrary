@@ -90,6 +90,9 @@ fun ControlsCanvas(
     }
 }
 
+/** Con la segunda pantalla vertical activa: fraccion de alto que ocupan juego + segunda pantalla (0 = sin ella). */
+object DockLayout { val bottom = androidx.compose.runtime.mutableFloatStateOf(0f) }
+
 @Composable
 private fun PlacedItem(
     item: PadItem,
@@ -120,7 +123,13 @@ private fun PlacedItem(
 
     Box(
         Modifier
-            .offset { IntOffset((item.x * sw - wPx / 2f).roundToInt(), (item.y * sh - hPx / 2f).roundToInt()) }
+            .offset {
+                var fy = item.y
+                val db = DockLayout.bottom.floatValue
+                // con la segunda pantalla, los controles de la mitad baja (L, R, cruceta, botones) van debajo de ella
+                if (db > 0f && !editing && fy >= 0.5f) fy = (db + (fy - 0.5f) / 0.5f * (0.97f - db)).coerceAtLeast(db + hPx / 2f / sh)
+                IntOffset((item.x * sw - wPx / 2f).roundToInt(), (fy * sh - hPx / 2f).roundToInt())
+            }
             .size(wDp.dp, hDp.dp)
             .alpha(a),
     ) {

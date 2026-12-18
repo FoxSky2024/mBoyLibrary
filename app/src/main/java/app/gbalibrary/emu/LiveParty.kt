@@ -10,7 +10,7 @@ import app.gbalibrary.savedata.SaveMon
  * - Game Boy: se busca el bloque del equipo en la WRAM por su estructura, asi que vale para cualquier idioma.
  */
 class LiveParty {
-    private class Spec(val count: Int, val party: Int)
+    private class Spec(val count: Int, val party: Int, val hdr: Int = 0)
 
     private var mode = 0 // 0 sin detectar, 1 GBA conocido, 2 Game Boy, -1 no compatible
     private var spec: Spec? = null
@@ -18,9 +18,9 @@ class LiveParty {
     private var lastTry = 0L
 
     private val specs = mapOf(
-        "BPEE" to Spec(0x020244E9, 0x020244EC),
-        "BPRE" to Spec(0x02024029, 0x02024284),
-        "BPGE" to Spec(0x02024029, 0x02024284),
+        "BPEE" to Spec(0x020244E9, 0x020244EC, 0x02037318),
+        "BPRE" to Spec(0x02024029, 0x02024284, 0x02036DFC),
+        "BPGE" to Spec(0x02024029, 0x02024284, 0x02036DFC),
         "AXVE" to Spec(0x03004350, 0x03004360),
         "AXPE" to Spec(0x03004350, 0x03004360),
     )
@@ -66,6 +66,20 @@ class LiveParty {
             }
             else -> null
         }
+    }
+
+    /** Lugar actual (cabecera del mapa en RAM, solo Esmeralda y Rojo Fuego / Verde Hoja en ingles). */
+    class Place(val section: Int, val cave: Boolean, val weather: Int, val mapType: Int)
+
+    fun place(): Place? {
+        if (mode != 1) return null
+        val s = spec ?: return null
+        if (s.hdr == 0) return null
+        val b = try { Mgba.readMem(s.hdr + 0x14, 4) } catch (e: Throwable) { null } ?: return null
+        val sec = b[0].toInt() and 0xFF
+        val type = b[3].toInt() and 0xFF
+        if (sec > 0xC5 || type > 9) return null
+        return Place(sec, (b[1].toInt() and 0xFF) != 0, b[2].toInt() and 0xFF, type)
     }
 
     private fun wram(): ByteArray? {
