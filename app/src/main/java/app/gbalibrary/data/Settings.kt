@@ -28,7 +28,7 @@ object Settings {
     val dockBgStamp = mutableIntStateOf(0)
     val dockHeight = mutableFloatStateOf(0.36f)
     val dockAlpha = mutableFloatStateOf(0.92f)
-    val dockTabs = mutableIntStateOf(63) // bits: 1 inicio, 2 pokedex, 4 logros, 8 ajustes, 16 cajas, 32 zonas
+    val dockTabs = mutableIntStateOf(255) // bits: 1 inicio, 2 pokedex, 4 logros, 8 ajustes, 16 cajas, 32 zonas, 64 musica, 128 mapa
     val filter = mutableIntStateOf(0) // 0 pixel perfect, 1 suave, 2 CRT
     val brightness = mutableFloatStateOf(1f)
     val scale = mutableIntStateOf(0)
@@ -148,7 +148,7 @@ object Settings {
         dockFontScale.floatValue = p.getFloat("dockFontScale", 1f)
         dockBgImage.value = p.getBoolean("dockBgImage", false)
         dockAlpha.floatValue = p.getFloat("dockAlpha", 0.92f)
-        dockTabs.intValue = p.getInt("dockTabs2", 63)
+        dockTabs.intValue = p.getInt("dockTabs3", 255)
         brightness.floatValue = p.getFloat("brightness", 1f)
         scale.intValue = p.getInt("scale", 0)
         showFps.value = p.getBoolean("showFps", false)
@@ -226,7 +226,7 @@ object Settings {
     fun setDockOn(v: Boolean) { dockOn.value = v; edit { putBoolean("dockOn", v) } }
     fun setDockHeight(v: Float) { val c = v.coerceIn(0.18f, 0.45f); dockHeight.floatValue = c; edit { putFloat("dockHeight2", c) } }
     fun setDockAlpha(v: Float) { val c = v.coerceIn(0.3f, 1f); dockAlpha.floatValue = c; edit { putFloat("dockAlpha", c) } }
-    fun setDockTabs(v: Int) { dockTabs.intValue = v or 8; edit { putInt("dockTabs2", v or 8) } }
+    fun setDockTabs(v: Int) { dockTabs.intValue = v or 8; edit { putInt("dockTabs3", v or 8) } }
     fun setTrailerBg(v: Boolean) { trailerBg.value = v; edit { putBoolean("trailerBg", v) } }
     fun setAutoSave(v: Boolean) { autoSave.value = v; edit { putBoolean("autoSave", v) } }
     fun setFilter(v: Int) { filter.intValue = v; edit { putInt("filter", v) } }

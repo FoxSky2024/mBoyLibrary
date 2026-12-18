@@ -37,6 +37,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -44,6 +46,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -58,6 +61,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -440,6 +444,24 @@ class EmulatorActivity : ComponentActivity() {
         }
     }
 
+    /** Guarda el fotograma actual como imagen del mapa de la region de este juego (para la pestana Mapa). */
+    private fun saveMapShot() {
+        engine?.screenshot { argb ->
+            val ok = try {
+                if (argb == null) false else {
+                    val vw = app.gbalibrary.emu.Native.videoWidth().coerceAtLeast(1)
+                    val vh = (argb.size / vw).coerceAtLeast(1)
+                    val small = Bitmap.createBitmap(argb, vw, vh, Bitmap.Config.ARGB_8888)
+                    val bmp = Bitmap.createScaledBitmap(small, vw * 3, vh * 3, false)
+                    java.io.File(filesDir, "map_${game.id.replace('/', '_')}.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                    true
+                }
+            } catch (e: Exception) { false }
+            if (ok) app.gbalibrary.ui.DockMap.stamp.intValue++
+            flash(if (ok) "Mapa guardado" else "No se pudo guardar el mapa")
+        }
+    }
+
     /** Guarda en GBALibrary/Screenshots/[Nombre del juego]/ (4x sin suavizar). */
     private fun saveScreenshot(argb: IntArray): Boolean {
         return try {
@@ -605,6 +627,16 @@ class EmulatorActivity : ComponentActivity() {
         }
 
         val dockOn = portrait && Settings.dockOn.value && app.gbalibrary.ui.systemOf(game) != "DS"
+        val dockSide = !portrait && Settings.dockOn.value && app.gbalibrary.ui.systemOf(game) != "DS"
+        SideEffect { app.gbalibrary.ui.DockLayout.bottom.floatValue = if (dockOn) 0.32f + Settings.dockHeight.floatValue else 0f }
+        val dockActions = app.gbalibrary.ui.DockActions(
+            quickSave = { doSave("quick") },
+            quickLoad = { doQuickLoad() },
+            screenshot = { doScreenshot() },
+            menu = { setMenu(true) },
+            pickBg = { pickDockBg.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+            saveMap = { saveMapShot() },
+        )
         Box(Modifier.fillMaxSize().background(Color.Black)) {
           androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
             AndroidView(
@@ -640,17 +672,7 @@ class EmulatorActivity : ComponentActivity() {
                     v.blur = if (app.gbalibrary.ui.DiscNav.open.value) 1f else 0f
                 },
             )
-            if (dockOn) app.gbalibrary.ui.GameDock(
-                game,
-                app.gbalibrary.ui.DockActions(
-                    quickSave = { doSave("quick") },
-                    quickLoad = { doQuickLoad() },
-                    screenshot = { doScreenshot() },
-                    menu = { setMenu(true) },
-                    pickBg = { pickDockBg.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                ),
-                Modifier.fillMaxWidth().fillMaxHeight(Settings.dockHeight.floatValue),
-            )
+            if (dockOn) app.gbalibrary.ui.GameDock(game, dockActions, Modifier.fillMaxWidth().fillMaxHeight(Settings.dockHeight.floatValue))
           }
 
             if (!Settings.pipOnTop.value) PipOverlay()
@@ -680,7 +702,23 @@ class EmulatorActivity : ComponentActivity() {
             }
             if (Settings.pipOnTop.value) PipOverlay()
 
-            if (Settings.musicInGame.value && !editing.value) app.gbalibrary.ui.VinylOverlay(Modifier.fillMaxSize())
+            if (dockSide && !editing.value) {
+                var open by remember { mutableStateOf(false) }
+                val sideW = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp * 0.5f).dp
+                Row(Modifier.align(Alignment.CenterEnd).fillMaxHeight(), verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier.width(26.dp).height(72.dp).clip(RoundedCornerShape(topStart = 12.dp, bottomStart = 12.dp))
+                            .background(Color(0xCC2A1B4D)).clickable { open = !open },
+                        contentAlignment = Alignment.Center,
+                    ) { Text(if (open) "▶" else "◀", color = Color.White, fontSize = 14.sp) }
+                    androidx.compose.animation.AnimatedVisibility(
+                        open,
+                        enter = androidx.compose.animation.slideInHorizontally { it },
+                        exit = androidx.compose.animation.slideOutHorizontally { it },
+                    ) { app.gbalibrary.ui.GameDock(game, dockActions, Modifier.width(sideW).fillMaxHeight()) }
+                }
+            }
+            if (Settings.musicInGame.value && !editing.value && !dockOn && !dockSide) app.gbalibrary.ui.VinylOverlay(Modifier.fillMaxSize())
             if (Settings.showFps.value) {
                 Text(
                     "$fps FPS",

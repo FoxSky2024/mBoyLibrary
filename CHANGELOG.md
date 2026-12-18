@@ -1,3 +1,7 @@
+## 1.38.0
+- Segunda pantalla: zona actual en vivo (Esmeralda, Rojo Fuego, Verde Hoja) con Pokémon y rareza; pestañas Mapa (guardas el mapa del propio juego) y Música (sustituye al disco)
+- Ancho completo; L/R y controles bajo la segunda pantalla; panel lateral desplegable en horizontal
+
 ## 1.37.0
 - Musica: pantalla como en tu imagen (sin la tarjeta "A continuacion", sin boton de play en la tarjeta, solo pestañas Info y Lista) y sin el sonido de cassette al pasar o terminar una cancion.
 - "100% completado" ya no se marca a mano: solo aparece (con aviso) cuando consigues todos los logros del juego.

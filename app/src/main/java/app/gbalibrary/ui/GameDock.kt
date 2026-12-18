@@ -26,6 +26,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.asImageBitmap
@@ -53,7 +56,10 @@ import java.util.Date
 import java.util.Locale
 
 /** Acciones que la segunda pantalla puede pedirle al emulador. */
-class DockActions(val quickSave: () -> Unit, val quickLoad: () -> Unit, val screenshot: () -> Unit, val menu: () -> Unit, val pickBg: () -> Unit)
+class DockActions(val quickSave: () -> Unit, val quickLoad: () -> Unit, val screenshot: () -> Unit, val menu: () -> Unit, val pickBg: () -> Unit, val saveMap: () -> Unit = {})
+
+/** Sube cuando el emulador guarda una captura del mapa de la region. */
+object DockMap { val stamp = mutableIntStateOf(0) }
 
 private const val T_HOME = 0
 private const val T_DEX = 1
@@ -61,6 +67,8 @@ private const val T_BOX = 2
 private const val T_ZONES = 3
 private const val T_ACH = 4
 private const val T_SET = 5
+private const val T_MUSIC = 6
+private const val T_MAP = 7
 
 /**
  * Segunda pantalla tactil bajo el juego (modo vertical), al estilo PokeDaisy: cada pestana es una sola pantalla con el
@@ -96,6 +104,14 @@ private fun DockBody(game: Game, actions: DockActions, modifier: Modifier) {
             delay(500)
         }
     }
+    var zone by remember(game.id) { mutableStateOf<LiveParty.Place?>(null) }
+    LaunchedEffect(game.id) {
+        if (!isPoke) return@LaunchedEffect
+        while (true) {
+            zone = withContext(Dispatchers.Default) { try { live.place() } catch (e: Throwable) { null } }
+            delay(800)
+        }
+    }
     var clock by remember { mutableStateOf("") }
     var battery by remember { mutableIntStateOf(-1) }
     LaunchedEffect(Unit) {
@@ -111,6 +127,8 @@ private fun DockBody(game: Game, actions: DockActions, modifier: Modifier) {
     }
     val version = remember(game.id) { Encounters.versionOf(game) }
     val hasEnc = remember { Encounters.available(ctx) }
+    val zoneSlug = zone?.let { Encounters.locationOf(ctx.applicationContext, it.section) }
+    val zoneLabel = zone?.let { if (zoneSlug != null) Encounters.pretty(zoneSlug) else "Sección ${it.section}" }
 
     val bits = Settings.dockTabs.intValue
     val hasData = pokeSave != null
@@ -120,6 +138,8 @@ private fun DockBody(game: Game, actions: DockActions, modifier: Modifier) {
         if (bits and 16 != 0 && hasData) add(T_BOX to "Cajas")
         if (bits and 32 != 0 && version != null && hasEnc) add(T_ZONES to "Zonas")
         if (bits and 4 != 0 && hasData) add(T_ACH to "Logros")
+        if (bits and 128 != 0 && isPoke) add(T_MAP to "Mapa")
+        if (bits and 64 != 0) add(T_MUSIC to "Música")
         add(T_SET to "Ajustes")
     }
     val current = if (tabs.any { it.first == tab }) tab else tabs.first().first
@@ -141,6 +161,7 @@ private fun DockBody(game: Game, actions: DockActions, modifier: Modifier) {
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text(game.title, color = p.text, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                if (zoneLabel != null) Text("📍 $zoneLabel", color = p.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 Text(clock, color = p.dim, fontSize = 11.sp)
                 if (battery >= 0) Text("$battery%", color = if (battery <= 15) Color(0xFFFF5252) else p.dim, fontSize = 11.sp)
             }
@@ -150,7 +171,9 @@ private fun DockBody(game: Game, actions: DockActions, modifier: Modifier) {
                     T_HOME -> HomeTab(game, isPoke, liveParty ?: ps?.party, liveParty != null, ps?.gen ?: 0, actions)
                     T_DEX -> ps?.let { DexTab(it, version) }
                     T_BOX -> ps?.let { BoxTab(it) }
-                    T_ZONES -> ZonesTab(ps, version!!)
+                    T_ZONES -> ZonesTab(ps, version!!, zoneSlug, zoneLabel)
+                    T_MAP -> MapTab(game, actions)
+                    T_MUSIC -> MusicTab()
                     T_ACH -> ps?.let { AchTab(game, it) }
                     else -> SettingsTab(actions)
                 }
@@ -183,7 +206,7 @@ private fun Panel(modifier: Modifier, content: @Composable ColumnScope.() -> Uni
 
 @Composable
 private fun TwoPane(left: @Composable ColumnScope.() -> Unit, right: @Composable ColumnScope.() -> Unit, leftWeight: Float = 0.45f) {
-    Row(Modifier.fillMaxSize().padding(5.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+    Row(Modifier.fillMaxSize().padding(horizontal = 2.dp, vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         Panel(Modifier.weight(leftWeight).fillMaxHeight(), left)
         Panel(Modifier.weight(1f - leftWeight).fillMaxHeight(), right)
     }
@@ -427,14 +450,22 @@ private fun BoxTab(s: PokeSave) {
 }
 
 @Composable
-private fun ZonesTab(s: PokeSave?, version: String) {
+private fun ZonesTab(s: PokeSave?, version: String, zoneSlug: String?, zoneLabel: String?) {
     val p = LocalPalette.current
     val ctx = LocalContext.current.applicationContext
     val areas = remember(version) { Encounters.areas(ctx, version) }
     var sel by remember { mutableIntStateOf(0) }
+    // sigue al jugador: al cambiar de zona se selecciona sola
+    LaunchedEffect(zoneSlug, areas) {
+        if (zoneSlug == null) return@LaunchedEffect
+        val i = areas.indexOfFirst { it.first == "$zoneSlug-area" || it.first.startsWith("$zoneSlug-") }
+        if (i >= 0) sel = i
+    }
     TwoPane(
         left = {
-            Dim("Zonas de ${version.replaceFirstChar { it.uppercase() }}")
+            if (zoneLabel != null) Text("📍 $zoneLabel", color = p.accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            else Dim("Zonas de ${version.replaceFirstChar { it.uppercase() }}")
+            if (zoneLabel != null && zoneSlug != null && areas.none { it.first == "$zoneSlug-area" || it.first.startsWith("$zoneSlug-") }) Dim("Aquí no hay Pokémon salvajes.")
             LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 itemsIndexed(areas) { i, a ->
                     Text(Encounters.pretty(a.first), color = if (i == sel) p.onAccent else p.text, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -463,6 +494,82 @@ private fun ZonesTab(s: PokeSave?, version: String) {
             }
         },
         leftWeight = 0.38f,
+    )
+}
+
+@Composable
+private fun MusicTab() {
+    val p = LocalPalette.current
+    val ctx = LocalContext.current.applicationContext
+    var pos by remember { mutableIntStateOf(0) }
+    var dur by remember { mutableIntStateOf(0) }
+    var drag by remember { mutableStateOf<Float?>(null) }
+    LaunchedEffect(Unit) { while (true) { pos = Music.positionMs(); dur = Music.durationMs(); delay(400) } }
+    val art = Music.art.value
+    val playing = Music.playing.value
+    fun fmt(ms: Int) = "%d:%02d".format(ms / 60000, ms / 1000 % 60)
+    TwoPane(
+        left = {
+            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)).background(p.card), contentAlignment = Alignment.Center) {
+                if (art != null) Image(art, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                else Text("♪", color = p.accent, fontSize = 40.sp)
+            }
+        },
+        right = {
+            Text(Music.title.value.ifBlank { "Sin música" }, color = p.text, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Dim(Music.artist.value.ifBlank { "Pulsa ▶ para empezar" })
+            Spacer(Modifier.height(4.dp))
+            val frac = drag ?: if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else 0f
+            Slider(frac, onValueChange = { drag = it }, onValueChangeFinished = { drag?.let { Music.seekTo((it * dur).toInt()) }; drag = null },
+                colors = SliderDefaults.colors(thumbColor = p.accent, activeTrackColor = p.accent, inactiveTrackColor = p.card), modifier = Modifier.height(22.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Dim(fmt(pos)); Dim(fmt(dur)) }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                Text("⏮", color = p.text, fontSize = 22.sp, modifier = Modifier.clickable { Music.change(-1) }.padding(8.dp))
+                Text(if (playing) "⏸" else "▶", color = p.onAccent, fontSize = 20.sp,
+                    modifier = Modifier.clip(RoundedCornerShape(50)).background(p.accent).clickable { Music.toggle(ctx) }.padding(horizontal = 16.dp, vertical = 6.dp))
+                Text("⏭", color = p.text, fontSize = 22.sp, modifier = Modifier.clickable { Music.change(1) }.padding(8.dp))
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Dim("Vol")
+                Slider(Settings.musicVolume.floatValue, onValueChange = { Settings.setMusicVolume(it); Music.applyVolume() },
+                    colors = SliderDefaults.colors(thumbColor = p.accent, activeTrackColor = p.accent, inactiveTrackColor = p.card), modifier = Modifier.height(22.dp))
+            }
+        },
+        leftWeight = 0.38f,
+    )
+}
+
+@Composable
+private fun MapTab(game: Game, actions: DockActions) {
+    val p = LocalPalette.current
+    val ctx = LocalContext.current
+    val file = File(ctx.filesDir, "map_${game.id.replace('/', '_')}.png")
+    val img by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, DockMap.stamp.intValue) {
+        value = withContext(Dispatchers.IO) { try { android.graphics.BitmapFactory.decodeFile(file.path)?.asImageBitmap() } catch (e: Throwable) { null } }
+    }
+    var zoom by remember { mutableFloatStateOf(1f) }
+    var ox by remember { mutableFloatStateOf(0f) }
+    var oy by remember { mutableFloatStateOf(0f) }
+    TwoPane(
+        left = {
+            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)).background(Color.Black)
+                .pointerInput(Unit) { detectTransformGestures { _, pan, z, _ -> zoom = (zoom * z).coerceIn(1f, 6f); ox += pan.x; oy += pan.y } },
+                contentAlignment = Alignment.Center) {
+                val m = img
+                if (m != null) Image(m, null, Modifier.fillMaxSize().graphicsLayer(scaleX = zoom, scaleY = zoom, translationX = ox, translationY = oy), contentScale = ContentScale.Fit, filterQuality = androidx.compose.ui.graphics.FilterQuality.None)
+                else Text("Sin mapa guardado", color = p.dim, fontSize = 11.sp)
+            }
+        },
+        right = {
+            Text("Mapa de la región", color = p.text, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Dim("Abre en el juego el Mapa de la ciudad (objeto) o el mapa de Vuelo (Fly) y pulsa Guardar. Queda aquí para consultarlo con zoom sin abrirlo otra vez.")
+            Spacer(Modifier.height(6.dp))
+            MiniButton("Guardar mapa") { actions.saveMap() }
+            Spacer(Modifier.height(4.dp))
+            MiniButton("Centrar") { zoom = 1f; ox = 0f; oy = 0f }
+            if (img != null) { Spacer(Modifier.height(4.dp)); MiniButton("Borrar") { file.delete(); DockMap.stamp.intValue++ } }
+        },
+        leftWeight = 0.6f,
     )
 }
 
@@ -628,7 +735,7 @@ private fun SettingsTab(actions: DockActions) {
                     else -> {
                         Setting("Altura", "${(Settings.dockHeight.floatValue * 100).toInt()}%") { SliderS(Settings.dockHeight.floatValue, 0.18f..0.45f) { Settings.setDockHeight(it) } }
                         val bits = Settings.dockTabs.intValue
-                        listOf(1 to "Inicio", 2 to "Pokédex", 16 to "Cajas", 32 to "Zonas", 4 to "Logros").forEach { (b, n) ->
+                        listOf(1 to "Inicio", 2 to "Pokédex", 16 to "Cajas", 32 to "Zonas", 4 to "Logros", 128 to "Mapa", 64 to "Música").forEach { (b, n) ->
                             Toggle("Pestaña $n", bits and b != 0) { Settings.setDockTabs(if (it) bits or b else bits and b.inv()) }
                         }
                         Toggle("Mostrar esta pantalla", true) { Settings.setDockOn(it) }
