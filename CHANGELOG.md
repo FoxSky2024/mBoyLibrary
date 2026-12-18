@@ -1,3 +1,6 @@
+## 1.41.1
+- Mapa de Hoenn corregido: ahora es el Town Map real (comprobado byte a byte contra el desensamblado pokeemerald)
+
 ## 1.41.0
 - Mapa de la región de Esmeralda extraído de los datos del propio juego (pestaña Mapa de la segunda pantalla)
 

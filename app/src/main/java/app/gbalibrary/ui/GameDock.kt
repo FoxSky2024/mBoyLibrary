@@ -616,7 +616,7 @@ private fun VideoTab(actions: DockActions) {
 private fun MapTab(game: Game, actions: DockActions) {
     val p = LocalPalette.current
     val ctx = LocalContext.current
-    val file = File(ctx.filesDir, "map_${game.id.replace('/', '_')}.png")
+    val file = File(ctx.filesDir, "map_${game.id.replace('/', '_')}" + (if (app.gbalibrary.emu.RegionMapRom.supported(game.code)) "_rom2" else "") + ".png")
     val img by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, DockMap.stamp.intValue) {
         value = withContext(Dispatchers.IO) { try { android.graphics.BitmapFactory.decodeFile(file.path)?.asImageBitmap() } catch (e: Throwable) { null } }
     }
@@ -631,7 +631,7 @@ private fun MapTab(game: Game, actions: DockActions) {
         repeat(10) {
             val bmp = withContext(Dispatchers.Default) { app.gbalibrary.emu.RegionMapRom.build() }
             if (bmp != null) {
-                withContext(Dispatchers.IO) { file.outputStream().use { android.graphics.Bitmap.createScaledBitmap(bmp, 720, 480, false).compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
+                withContext(Dispatchers.IO) { file.outputStream().use { android.graphics.Bitmap.createScaledBitmap(bmp, 768, 480, false).compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
                 DockMap.stamp.intValue++
                 return@LaunchedEffect
             }
