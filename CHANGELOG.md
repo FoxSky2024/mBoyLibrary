@@ -1,3 +1,11 @@
+## 1.37.0
+- Musica: pantalla como en tu imagen (sin la tarjeta "A continuacion", sin boton de play en la tarjeta, solo pestañas Info y Lista) y sin el sonido de cassette al pasar o terminar una cancion.
+- "100% completado" ya no se marca a mano: solo aparece (con aviso) cuando consigues todos los logros del juego.
+- Zoom en el juego: pellizca para acercar/alejar, arrastra para mover la imagen; tambien en la segunda pantalla (Ajustes > Juego).
+- Segunda pantalla rediseñada: cada pestaña es una sola pantalla con el Pokemon/lista a la izquierda y la informacion a la derecha. Pestañas: Inicio (equipo en vivo + detalle), Pokedex, Cajas, Zonas (Pokemon por zona con rareza y nivel), Logros y Ajustes.
+- Personalizable: estilos de color, colores propios (RGB), fuente, tamaño de letra, transparencia, imagen de fondo, altura y pestañas.
+- Pokedex: dónde encontrar cada Pokemon (zonas, método, nivel y rareza) para la versión del juego.
+
 ## 1.36.0
 - Segunda pantalla tactil en vertical (como PokeDaisy): bajo el juego, con pestañas Inicio (equipo en vivo con PS, estado y sprites + Guardar/Cargar/Captura/Menu), Pokedex y cajas, Logros y Ajustes del emulador (filtro, escala, brillo, volumen, avance rapido, FPS, opacidad de botones).
 - Personalizable: altura, transparencia y pestañas visibles; se puede ocultar en Ajustes > Guardado.

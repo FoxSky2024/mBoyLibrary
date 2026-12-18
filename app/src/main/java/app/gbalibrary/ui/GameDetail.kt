@@ -240,11 +240,6 @@ private fun InfoPanel(game: Game) {
         if (sys == "GBA") InfoRow("Código del juego", game.code.ifBlank { "—" })
         InfoRow("Archivo", game.fileName)
     }
-    if (game.progress >= 0) {
-        SectionCard("Progreso") {
-            Text("${game.progress}%", color = p.text, fontSize = Ds.BodySp.sp)
-        }
-    }
     GameGallerySection(game.id)
 }
 
@@ -302,15 +297,9 @@ private fun SettingsPanel(
             if (game.hasBackground) AppButton("Quitar fondo", { vm.clearGameBackground(game.id) })
         }
     }
-    SectionCard("Nota y progreso") {
+    SectionCard("Nota") {
         OutlinedTextField(value = note, onValueChange = onNote, label = { Text("Mi nota") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
         AppButton("Guardar nota", { vm.setNote(game.id, note) })
-        var prog by remember(game.id) { mutableStateOf(game.progress.coerceAtLeast(0).toFloat()) }
-        SliderRow(
-            "Progreso del juego", prog, 0f..100f, if (game.progress < 0) "Sin definir" else "${game.progress}%", onChange = { prog = it },
-            onFinished = { vm.setProgress(game.id, prog.toInt()) },
-        )
-        if (game.progress >= 0) AppButton("Quitar progreso", { vm.setProgress(game.id, -1) })
     }
     if (systemOf(game) == "GBA") {
         SectionCard("Compatibilidad") {

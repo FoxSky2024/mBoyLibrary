@@ -236,32 +236,8 @@ fun MusicScreen(actions: LibraryActions, onBack: () -> Unit) {
                             Text("▮▮  SONANDO AHORA", color = t.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                             Text(title.ifBlank { if (hasSource) "—" else "Sin música" }, color = t.soft, fontSize = 20.sp, fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Text(artist.ifBlank { "Elige una carpeta con tu música" }, color = t.accent.copy(alpha = 0.8f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("Pista ${Music.queueIndex() + 1} de ${Music.trackCount()}", color = t.accent.copy(alpha = 0.7f), fontSize = 12.sp, fontStyle = FontStyle.Italic)
-                            Box(Modifier.height(6.dp))
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                CookieButton(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, t, 54.dp) { Music.toggle(ctx) }
-                            }
                         }
                         Turntable(t, art, playing, Modifier.weight(1.3f).heightIn(max = 220.dp).aspectRatio(1.25f))
-                    }
-                    // fila de controles + siguientes
-                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(t.card2).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text("A continuación", color = t.soft, fontWeight = FontWeight.Black, fontSize = 16.sp)
-                                Text("Lo próximo en tu lista", color = t.accent.copy(alpha = 0.7f), fontSize = 11.sp)
-                            }
-                            Ic(Icons.Filled.Shuffle, 22.dp, if (Settings.musicShuffle.value) t.accent else t.soft.copy(alpha = 0.5f), Modifier.clip(CircleShape).clickable { Sfx.click(); Music.setShuffle(!Settings.musicShuffle.value) }.padding(8.dp))
-                            CookieButton(Icons.Filled.SkipPrevious, t, 40.dp) { Music.change(-1) }
-                            Box(Modifier.width(6.dp))
-                            CookieButton(Icons.Filled.SkipNext, t, 40.dp) { Music.change(1) }
-                        }
-                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            queue.drop(1).take(10).forEachIndexed { i, q ->
-                                Text(q.ifBlank { "—" }, color = t.soft, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.width(110.dp).height(64.dp).clip(RoundedCornerShape(12.dp)).background(t.card).clickable { Music.change(i + 1) }.padding(8.dp))
-                            }
-                        }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         // botones redondos: elegir carpeta / elegir un archivo
@@ -276,7 +252,7 @@ fun MusicScreen(actions: LibraryActions, onBack: () -> Unit) {
             val side: @Composable (Modifier) -> Unit = { m ->
                 Column(m.clip(RoundedCornerShape(26.dp)).background(t.card2).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("Info", "Lista", "Letra").forEachIndexed { i, n ->
+                        listOf("Info", "Lista").forEachIndexed { i, n ->
                             Text(n, color = if (panel == i) t.onAccent else t.soft, fontWeight = FontWeight.Bold, fontSize = 13.sp,
                                 modifier = Modifier.clip(RoundedCornerShape(50)).background(if (panel == i) t.accent else t.card).clickable { Sfx.click(); panel = i }.padding(horizontal = 16.dp, vertical = 8.dp))
                         }

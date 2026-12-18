@@ -37,6 +37,8 @@ object Profile {
     val unlocked = mutableStateMapOf<String, Long>()
     /** Logros de juegos de Pokemon leidos del guardado: "idJuego|clave" -> fecha. Aparte de [unlocked] para no alterar el platino. */
     val pokeUnlocked = mutableStateMapOf<String, Long>()
+    /** Juegos con todos sus logros conseguidos (unico "100% completado"). */
+    val completeGames = mutableStateMapOf<String, Boolean>()
     var platinumDone = false
         private set
 
@@ -81,6 +83,11 @@ object Profile {
             val o = JSONObject(p.getString("pokeUnlocked", "{}") ?: "{}")
             o.keys().forEach { k -> pokeUnlocked[k] = o.optLong(k) }
         } catch (e: Exception) { /* sin datos */ }
+        completeGames.clear()
+        try {
+            val a = JSONObject(p.getString("completeGames", "{}") ?: "{}")
+            a.keys().forEach { k -> completeGames[k] = true }
+        } catch (e: Exception) { /* sin datos */ }
         loadNotes(ctx.applicationContext)
     }
 
@@ -123,6 +130,16 @@ object Profile {
         val o = JSONObject()
         pokeUnlocked.forEach { (k, v) -> o.put(k, v) }
         edit { putString("pokeUnlocked", o.toString()) }
+        return true
+    }
+
+    /** Marca un juego como completado; true si es nuevo. */
+    fun markComplete(id: String): Boolean {
+        if (completeGames.containsKey(id)) return false
+        completeGames[id] = true
+        val o = JSONObject()
+        completeGames.keys.forEach { o.put(it, true) }
+        edit { putString("completeGames", o.toString()) }
         return true
     }
 
