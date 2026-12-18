@@ -108,6 +108,24 @@ class EmulatorActivity : ComponentActivity() {
             if (uri != null) Pip.showVideo(uri.toString())
         }
 
+    private val pickDockBg =
+        registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
+            if (uri == null) return@registerForActivityResult
+            Thread {
+                try {
+                    val bmp = contentResolver.openInputStream(uri)?.use { ins ->
+                        val o = android.graphics.BitmapFactory.Options().apply { inSampleSize = 2 }
+                        android.graphics.BitmapFactory.decodeStream(ins, null, o)
+                    } ?: return@Thread
+                    val max = 1400
+                    val sc = minOf(1f, max.toFloat() / maxOf(bmp.width, bmp.height))
+                    val out = if (sc < 1f) android.graphics.Bitmap.createScaledBitmap(bmp, (bmp.width * sc).toInt(), (bmp.height * sc).toInt(), true) else bmp
+                    File(filesDir, "dock_bg.jpg").outputStream().use { out.compress(android.graphics.Bitmap.CompressFormat.JPEG, 88, it) }
+                    runOnUiThread { Settings.setDockBgImage(true) }
+                } catch (e: Exception) { }
+            }.start()
+        }
+
     private var resumedAt = 0L
     private var activityResumed = false
     private var hardwareDirs = 0
@@ -589,7 +607,19 @@ class EmulatorActivity : ComponentActivity() {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
           androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
             AndroidView(
-                modifier = if (dockOn) Modifier.fillMaxWidth().fillMaxHeight(0.32f) else Modifier.fillMaxSize(),
+                modifier = (if (dockOn) Modifier.fillMaxWidth().fillMaxHeight(0.32f) else Modifier.fillMaxSize()).then(
+                    if (app.gbalibrary.ui.systemOf(game) == "DS") Modifier else Modifier.pointerInput(Unit) {
+                        // pellizco = zoom; arrastrar con zoom activo = mover la imagen
+                        androidx.compose.foundation.gestures.detectTransformGestures { _, pan, z, _ ->
+                            if (z != 1f) Settings.setZoom(Settings.zoom.floatValue * z)
+                            if (Settings.zoom.floatValue > 1.001f) {
+                                val w = size.width.toFloat().coerceAtLeast(1f); val h = size.height.toFloat().coerceAtLeast(1f)
+                                Settings.zoomPanX.floatValue = (Settings.zoomPanX.floatValue - pan.x / w * 2f).coerceIn(-1f, 1f)
+                                Settings.zoomPanY.floatValue = (Settings.zoomPanY.floatValue - pan.y / h * 2f).coerceIn(-1f, 1f)
+                            }
+                        }
+                    },
+                ),
                 factory = { ctx ->
                     GbaGlView(ctx).also {
                         glView = it
@@ -603,6 +633,9 @@ class EmulatorActivity : ComponentActivity() {
                     v.filter = effectiveFilter()
                     v.scaleMode = Settings.scale.intValue
                     v.brightness = Settings.brightness.floatValue
+                    v.zoom = Settings.zoom.floatValue
+                    v.panX = Settings.zoomPanX.floatValue
+                    v.panY = Settings.zoomPanY.floatValue
                     v.blur = if (app.gbalibrary.ui.DiscNav.open.value) 1f else 0f
                 },
             )
@@ -613,6 +646,7 @@ class EmulatorActivity : ComponentActivity() {
                     quickLoad = { doQuickLoad() },
                     screenshot = { doScreenshot() },
                     menu = { setMenu(true) },
+                    pickBg = { pickDockBg.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                 ),
                 Modifier.fillMaxWidth().fillMaxHeight(Settings.dockHeight.floatValue),
             )

@@ -14,10 +14,21 @@ object Settings {
     /** Guardado automatico al salir / cada minuto (apagado por defecto: la partida se guarda cuando el jugador quiere). */
     val autoSave = mutableStateOf(false)
     val trailerBg = mutableStateOf(true)
+    val zoom = mutableFloatStateOf(1f)
+    val zoomPanX = mutableFloatStateOf(0f)
+    val zoomPanY = mutableFloatStateOf(0f)
     val dockOn = mutableStateOf(true)
-    val dockHeight = mutableFloatStateOf(0.30f)
+    val dockPreset = mutableIntStateOf(0)
+    val dockBgC = mutableIntStateOf(0xFF1E1233.toInt())
+    val dockCardC = mutableIntStateOf(0xFF3A2368.toInt())
+    val dockAccC = mutableIntStateOf(0xFFB388FF.toInt())
+    val dockFont = mutableIntStateOf(0)
+    val dockFontScale = mutableFloatStateOf(1f)
+    val dockBgImage = mutableStateOf(false)
+    val dockBgStamp = mutableIntStateOf(0)
+    val dockHeight = mutableFloatStateOf(0.36f)
     val dockAlpha = mutableFloatStateOf(0.92f)
-    val dockTabs = mutableIntStateOf(15) // bits: 1 inicio, 2 pokedex y cajas, 4 logros, 8 ajustes
+    val dockTabs = mutableIntStateOf(63) // bits: 1 inicio, 2 pokedex, 4 logros, 8 ajustes, 16 cajas, 32 zonas
     val filter = mutableIntStateOf(0) // 0 pixel perfect, 1 suave, 2 CRT
     val brightness = mutableFloatStateOf(1f)
     val scale = mutableIntStateOf(0)
@@ -126,10 +137,18 @@ object Settings {
         filter.intValue = p.getInt("filter", 0)
         autoSave.value = p.getBoolean("autoSave", false)
         trailerBg.value = p.getBoolean("trailerBg", true)
+        zoom.floatValue = p.getFloat("zoom", 1f)
         dockOn.value = p.getBoolean("dockOn", true)
-        dockHeight.floatValue = p.getFloat("dockHeight", 0.30f)
+        dockHeight.floatValue = p.getFloat("dockHeight2", 0.36f)
+        dockPreset.intValue = p.getInt("dockPreset", 0)
+        dockBgC.intValue = p.getInt("dockBgC", 0xFF1E1233.toInt())
+        dockCardC.intValue = p.getInt("dockCardC", 0xFF3A2368.toInt())
+        dockAccC.intValue = p.getInt("dockAccC", 0xFFB388FF.toInt())
+        dockFont.intValue = p.getInt("dockFont", 0)
+        dockFontScale.floatValue = p.getFloat("dockFontScale", 1f)
+        dockBgImage.value = p.getBoolean("dockBgImage", false)
         dockAlpha.floatValue = p.getFloat("dockAlpha", 0.92f)
-        dockTabs.intValue = p.getInt("dockTabs", 15)
+        dockTabs.intValue = p.getInt("dockTabs2", 63)
         brightness.floatValue = p.getFloat("brightness", 1f)
         scale.intValue = p.getInt("scale", 0)
         showFps.value = p.getBoolean("showFps", false)
@@ -192,10 +211,22 @@ object Settings {
         appCtx?.let { Persist.touch(it) } // espejo en GBALibrary/config.json
     }
 
+    fun setZoom(v: Float) {
+        val c = v.coerceIn(1f, 4f); zoom.floatValue = c; edit { putFloat("zoom", c) }
+        if (c <= 1.001f) { zoomPanX.floatValue = 0f; zoomPanY.floatValue = 0f }
+    }
+    fun setDockPreset(v: Int) { dockPreset.intValue = v; edit { putInt("dockPreset", v) } }
+    fun setDockColors(bg: Int, card: Int, acc: Int) {
+        dockBgC.intValue = bg; dockCardC.intValue = card; dockAccC.intValue = acc
+        edit { putInt("dockBgC", bg); putInt("dockCardC", card); putInt("dockAccC", acc) }
+    }
+    fun setDockFont(v: Int) { dockFont.intValue = v; edit { putInt("dockFont", v) } }
+    fun setDockFontScale(v: Float) { val c = v.coerceIn(0.7f, 1.4f); dockFontScale.floatValue = c; edit { putFloat("dockFontScale", c) } }
+    fun setDockBgImage(v: Boolean) { dockBgImage.value = v; dockBgStamp.intValue++; edit { putBoolean("dockBgImage", v) } }
     fun setDockOn(v: Boolean) { dockOn.value = v; edit { putBoolean("dockOn", v) } }
-    fun setDockHeight(v: Float) { val c = v.coerceIn(0.18f, 0.45f); dockHeight.floatValue = c; edit { putFloat("dockHeight", c) } }
+    fun setDockHeight(v: Float) { val c = v.coerceIn(0.18f, 0.45f); dockHeight.floatValue = c; edit { putFloat("dockHeight2", c) } }
     fun setDockAlpha(v: Float) { val c = v.coerceIn(0.3f, 1f); dockAlpha.floatValue = c; edit { putFloat("dockAlpha", c) } }
-    fun setDockTabs(v: Int) { dockTabs.intValue = v or 8; edit { putInt("dockTabs", v or 8) } }
+    fun setDockTabs(v: Int) { dockTabs.intValue = v or 8; edit { putInt("dockTabs2", v or 8) } }
     fun setTrailerBg(v: Boolean) { trailerBg.value = v; edit { putBoolean("trailerBg", v) } }
     fun setAutoSave(v: Boolean) { autoSave.value = v; edit { putBoolean("autoSave", v) } }
     fun setFilter(v: Int) { filter.intValue = v; edit { putInt("filter", v) } }

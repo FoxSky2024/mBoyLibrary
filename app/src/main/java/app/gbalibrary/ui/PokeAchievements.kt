@@ -96,8 +96,14 @@ object PokeAchievements {
             val f = File(dir, "${g.id}.sav")
             if (!f.exists() || f.length() < 0x8000L) continue
             val s = PokeSaves.read(f) ?: continue
+            var lastIcon: androidx.compose.ui.graphics.vector.ImageVector? = null
             for (a in earned(s)) {
+                lastIcon = a.icon
                 if (Profile.unlockPoke("${g.id}|${a.key}") && toasts.size < 3) toasts.add(AchToast(a.name, "${g.title}: ${a.desc}", a.icon, false))
+            }
+            val ds = defs(s.gen)
+            if (ds.isNotEmpty() && ds.all { Profile.pokeUnlocked.containsKey("${g.id}|${it.key}") } && Profile.markComplete(g.id)) {
+                toasts.add(AchToast("100% completado", "${g.title}: todos los logros conseguidos", lastIcon ?: ds.first().icon, true))
             }
         }
         return toasts
