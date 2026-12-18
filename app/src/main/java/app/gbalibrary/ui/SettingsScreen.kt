@@ -281,6 +281,7 @@ private fun ControlsSection(globalLayout: ControlLayout, onEdit: () -> Unit) {
 @Composable
 private fun MusicSection(actions: LibraryActions) {
     val p = LocalPalette.current
+    val ctx = LocalContext.current
     Section("Música de fondo (biblioteca)") {
         ToggleRow("Activar música", Settings.musicOn.value) { Settings.setMusicOn(it) }
         ToggleRow("Seguir escuchando música dentro del juego", Settings.musicInGame.value) { Settings.setMusicInGame(it) }
@@ -305,6 +306,15 @@ private fun MusicSection(actions: LibraryActions) {
         if (folder.isNotEmpty()) {
             AppButton("Quitar carpeta", { Settings.setMusicFolder("") })
         }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            AppButton("Carpeta de imágenes", actions.pickArtFolder)
+            if (Settings.musicArtFolder.value.isNotEmpty()) AppButton("Quitar", { Settings.setMusicArtFolder(""); ArtFolder.invalidate(); Music.reloadMeta(ctx) })
+        }
+        Text(
+            if (Settings.musicArtFolder.value.isNotEmpty()) "Imágenes: " + folderLabel(Settings.musicArtFolder.value) + ". Cada canción sin portada usa la imagen con su nombre o una de la carpeta; la que elijas a mano siempre manda y se guarda."
+            else "Opcional: una carpeta con imágenes para las canciones sin portada (se eligen solas). La imagen que pongas a mano a una canción se guarda siempre.",
+            color = p.dim, fontSize = 12.sp,
+        )
         Text("Orden de reproducción (en bucle)", color = p.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             AppChip("En orden", !Settings.musicShuffle.value, { Settings.setMusicShuffle(false) })

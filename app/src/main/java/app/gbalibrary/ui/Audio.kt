@@ -322,6 +322,7 @@ object Music {
             }
             val own = SongArt.load(ctx, uri.toString())
             if (own != null) bmp = own // la imagen que elegiste manda sobre la incrustada
+            if (bmp == null) bmp = ArtFolder.pick(ctx, uri.toString(), t ?: "", fallback ?: "") // carpeta de imagenes, automatica
             if (bmp == null) bmp = defaultCover(ctx) // sin portada: la de por defecto
             main.post {
                 title.value = t?.takeIf { it.isNotBlank() } ?: fallback ?: "Música"
@@ -457,6 +458,41 @@ object DiscClick {
 
 
 /** Imagenes propias de las canciones (carpeta songart, una por cancion). */
+/** Carpeta de imagenes para canciones sin portada: busca una con el nombre de la cancion y si no, elige una fija por cancion. */
+object ArtFolder {
+    private var cacheKey = ""
+    private var files: List<Pair<String, Uri>> = emptyList()
+
+    fun invalidate() { cacheKey = "" }
+
+    private fun norm(s: String) = s.lowercase().filter { it.isLetterOrDigit() }
+
+    fun pick(ctx: Context, songKey: String, title: String, fileName: String): ImageBitmap? {
+        val folder = Settings.musicArtFolder.value
+        if (folder.isBlank()) return null
+        return try {
+            if (cacheKey != folder) {
+                files = DocumentFile.fromTreeUri(ctx, Uri.parse(folder))?.listFiles().orEmpty()
+                    .filter { f -> f.isFile && (f.type?.startsWith("image/") == true || (f.name ?: "").lowercase().let { it.endsWith(".jpg") || it.endsWith(".jpeg") || it.endsWith(".png") || it.endsWith(".webp") }) }
+                    .sortedBy { it.name ?: "" }
+                    .map { (it.name ?: "").substringBeforeLast('.') to it.uri }
+                cacheKey = folder
+            }
+            if (files.isEmpty()) return null
+            val nt = norm(title); val nf = norm(fileName)
+            val hit = files.firstOrNull { val n = norm(it.first); n.isNotEmpty() && (n == nf || n == nt) }
+                ?: files.firstOrNull { val n = norm(it.first); n.length >= 4 && (nf.contains(n) || nt.contains(n)) }
+                ?: files[(songKey.hashCode() and 0x7fffffff) % files.size]
+            val b = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            ctx.contentResolver.openInputStream(hit.second)?.use { BitmapFactory.decodeStream(it, null, b) }
+            var ss = 1
+            while (maxOf(b.outWidth, b.outHeight) / ss > 1536) ss *= 2
+            val o = BitmapFactory.Options().apply { inSampleSize = ss }
+            ctx.contentResolver.openInputStream(hit.second)?.use { BitmapFactory.decodeStream(it, null, o) }?.asImageBitmap()
+        } catch (e: Exception) { null }
+    }
+}
+
 object SongArt {
     fun file(ctx: Context, key: String): java.io.File {
         val d = java.io.File(ctx.filesDir, "songart")

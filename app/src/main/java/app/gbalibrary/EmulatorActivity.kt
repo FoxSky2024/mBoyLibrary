@@ -113,6 +113,19 @@ class EmulatorActivity : ComponentActivity() {
             if (uri != null) Pip.showVideo(uri.toString())
         }
 
+    private var pendingSongKey = ""
+    private val pickSongImageFile =
+        registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
+            val key = pendingSongKey
+            if (uri != null && key.isNotEmpty()) {
+                val c = applicationContext
+                Thread {
+                    val ok = app.gbalibrary.data.Covers.import(c, uri, app.gbalibrary.ui.SongArt.file(c, key), 1536)
+                    runOnUiThread { if (ok) app.gbalibrary.ui.Music.reloadMeta(c) }
+                }.start()
+            }
+        }
+
     private val pickDockBg =
         registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
             if (uri == null) return@registerForActivityResult
@@ -636,6 +649,11 @@ class EmulatorActivity : ComponentActivity() {
             menu = { setMenu(true) },
             pickBg = { pickDockBg.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) },
             saveMap = { saveMapShot() },
+            pickVideo = { pickPipVideoFile.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.VideoOnly)) },
+            pickSongImage = {
+                pendingSongKey = app.gbalibrary.ui.Music.trackKey()
+                if (pendingSongKey.isNotEmpty()) pickSongImageFile.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
+            },
         )
         Box(Modifier.fillMaxSize().background(Color.Black)) {
           androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
@@ -675,7 +693,7 @@ class EmulatorActivity : ComponentActivity() {
             if (dockOn) app.gbalibrary.ui.GameDock(game, dockActions, Modifier.fillMaxWidth().fillMaxHeight(Settings.dockHeight.floatValue))
           }
 
-            if (!Settings.pipOnTop.value) PipOverlay()
+            if (!Settings.pipOnTop.value && !dockOn) PipOverlay()
             Controls(eng)
             if (editingDs.value) {
                 LaunchedEffect(Unit) {
@@ -700,7 +718,7 @@ class EmulatorActivity : ComponentActivity() {
                     modifier = Modifier.align(Alignment.TopCenter).padding(top = 6.dp),
                 )
             }
-            if (Settings.pipOnTop.value) PipOverlay()
+            if (Settings.pipOnTop.value && !dockOn) PipOverlay()
 
             if (dockSide && !editing.value) {
                 var open by remember { mutableStateOf(false) }
