@@ -1,3 +1,6 @@
+## 1.41.0
+- Mapa de la región de Esmeralda extraído de los datos del propio juego (pestaña Mapa de la segunda pantalla)
+
 ## 1.40.0
 - Los controles táctiles ya no se encimen cuando hay segunda pantalla (se reacomodan en el hueco de abajo)
 - Video flotante: ahora en la pestaña Video de la segunda pantalla (vertical)
