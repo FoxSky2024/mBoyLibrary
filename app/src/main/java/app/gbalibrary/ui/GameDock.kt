@@ -623,6 +623,22 @@ private fun MapTab(game: Game, actions: DockActions) {
     var zoom by remember { mutableFloatStateOf(1f) }
     var ox by remember { mutableFloatStateOf(0f) }
     var oy by remember { mutableFloatStateOf(0f) }
+    val fromRom = app.gbalibrary.emu.RegionMapRom.supported(game.code)
+    var romTried by remember(game.id) { mutableStateOf(false) }
+    // si el juego lo permite, el mapa se saca solo de los datos del propio juego
+    LaunchedEffect(game.id, DockMap.stamp.intValue) {
+        if (!fromRom || file.exists() || romTried) return@LaunchedEffect
+        repeat(10) {
+            val bmp = withContext(Dispatchers.Default) { app.gbalibrary.emu.RegionMapRom.build() }
+            if (bmp != null) {
+                withContext(Dispatchers.IO) { file.outputStream().use { android.graphics.Bitmap.createScaledBitmap(bmp, 720, 480, false).compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
+                DockMap.stamp.intValue++
+                return@LaunchedEffect
+            }
+            delay(1500)
+        }
+        romTried = true
+    }
     TwoPane(
         left = {
             Box(Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)).background(Color.Black)
@@ -635,9 +651,10 @@ private fun MapTab(game: Game, actions: DockActions) {
         },
         right = {
             Text("Mapa de la región", color = p.text, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Dim("Abre en el juego el Mapa de la ciudad (objeto) o el mapa de Vuelo (Fly) y pulsa Guardar. Queda aquí para consultarlo con zoom sin abrirlo otra vez.")
+            Dim(if (fromRom) "Sacado directamente de los datos del juego. Pellizca para hacer zoom." else "Abre en el juego el Mapa de la ciudad (objeto) o el mapa de Vuelo (Fly) y pulsa Guardar. Queda aquí para consultarlo con zoom sin abrirlo otra vez.")
             Spacer(Modifier.height(6.dp))
-            MiniButton("Guardar mapa") { actions.saveMap() }
+            if (fromRom) MiniButton("Extraer del juego") { file.delete(); romTried = false; DockMap.stamp.intValue++ }
+            else MiniButton("Guardar mapa") { actions.saveMap() }
             Spacer(Modifier.height(4.dp))
             MiniButton("Centrar") { zoom = 1f; ox = 0f; oy = 0f }
             if (img != null) { Spacer(Modifier.height(4.dp)); MiniButton("Borrar") { file.delete(); DockMap.stamp.intValue++ } }
