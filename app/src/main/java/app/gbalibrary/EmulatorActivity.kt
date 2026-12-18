@@ -26,6 +26,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -610,7 +611,7 @@ class EmulatorActivity : ComponentActivity() {
                 modifier = (if (dockOn) Modifier.fillMaxWidth().fillMaxHeight(0.32f) else Modifier.fillMaxSize()).then(
                     if (app.gbalibrary.ui.systemOf(game) == "DS") Modifier else Modifier.pointerInput(Unit) {
                         // pellizco = zoom; arrastrar con zoom activo = mover la imagen
-                        androidx.compose.foundation.gestures.detectTransformGestures { _, pan, z, _ ->
+                        detectTransformGestures { _, pan, z, _ ->
                             if (z != 1f) Settings.setZoom(Settings.zoom.floatValue * z)
                             if (Settings.zoom.floatValue > 1.001f) {
                                 val w = size.width.toFloat().coerceAtLeast(1f); val h = size.height.toFloat().coerceAtLeast(1f)
