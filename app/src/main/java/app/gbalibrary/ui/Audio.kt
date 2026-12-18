@@ -193,7 +193,7 @@ object Music {
                 player?.release()
                 val mp = MediaPlayer()
                 mp.setDataSource(ctx, uri)
-                mp.setOnCompletionListener { skip(true) }
+                mp.setOnCompletionListener { skip(false) }
                 mp.setOnErrorListener { _, _, _ ->
                     failures++
                     if (failures <= tracks.size) skip(false) else release()
@@ -265,7 +265,7 @@ object Music {
 
     /** Siguiente cancion (con sonido de cambio de cassette). */
     fun next() {
-        skip(true)
+        skip(false)
     }
 
     private fun skip(cassette: Boolean) {

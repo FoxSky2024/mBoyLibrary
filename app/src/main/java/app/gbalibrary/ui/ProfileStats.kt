@@ -46,7 +46,7 @@ class ProfileStats(
             seconds = all.sumOf { it.playSeconds },
             shots = shots,
             favorites = all.count { it.favorite },
-            completed = all.count { it.progress >= 100 },
+            completed = all.count { Profile.completeGames.containsKey(it.id) },
             saves = saves,
         )
     }
@@ -59,7 +59,7 @@ val AllBadges: List<BadgeDef> = listOf(
     BadgeDef("h100", "Veterano", "100 horas jugadas", Icons.Filled.EmojiEvents) { it.seconds >= 360000 },
     BadgeDef("shot", "Fotógrafo", "10 capturas", Icons.Filled.PhotoCamera) { it.shots >= 10 },
     BadgeDef("fav", "Favoritos", "3 juegos favoritos", Icons.Filled.Favorite) { it.favorites >= 3 },
-    BadgeDef("done", "Completista", "Un juego al 100%", Icons.Filled.Verified) { it.completed >= 1 },
+    BadgeDef("done", "Completista", "Todos los logros de un juego", Icons.Filled.Verified) { it.completed >= 1 },
     BadgeDef("save", "Guardián", "Partidas guardadas en 3 juegos", Icons.Filled.Save) { it.saves >= 3 },
     BadgeDef("hab", "Habitual", "Abre un mismo juego 10 veces", Icons.Filled.Replay) { it.maxLaunches >= 10 },
     BadgeDef("lv10", "Nivel 10", "Llega al nivel 10", Icons.Filled.Star) { it.level >= 10 },

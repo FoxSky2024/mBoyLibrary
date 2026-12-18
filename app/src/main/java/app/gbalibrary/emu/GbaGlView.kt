@@ -172,6 +172,10 @@ class GbaGlView(context: Context) : GLSurfaceView(context) {
     @Volatile var brightness = 1.0f
     /** 0 = nitido, 1 = un poco borroso (al abrir el disco de musica en el juego). */
     @Volatile var blur = 0f
+    /** Zoom del juego (1 = completo): recorta la imagen alrededor del centro; [panX]/[panY] (-1..1) la desplazan. */
+    @Volatile var zoom = 1f
+    @Volatile var panX = 0f
+    @Volatile var panY = 0f
 
     private val renderer = GlRenderer()
 
@@ -358,6 +362,18 @@ class GbaGlView(context: Context) : GLSurfaceView(context) {
             GLES20.glUniform1f(uScan, if (f == VideoFilter.CRT) 1f else 0f)
             GLES20.glUniform1f(uTerm, if (f == VideoFilter.TERMINAL) 1f else 0f)
 
+            run {
+                val z = zoom.coerceIn(1f, 6f)
+                val hw = 0.5f / z
+                val range = 0.5f - hw
+                val cu = 0.5f + panX.coerceIn(-1f, 1f) * range
+                val cv = 0.5f + panY.coerceIn(-1f, 1f) * range
+                val u0 = cu - hw; val u1 = cu + hw; val vTop = cv - hw; val vBot = cv + hw
+                quad.put(2, u0); quad.put(3, vBot)
+                quad.put(6, u1); quad.put(7, vBot)
+                quad.put(10, u0); quad.put(11, vTop)
+                quad.put(14, u1); quad.put(15, vTop)
+            }
             quad.position(0)
             GLES20.glVertexAttribPointer(aPos, 2, GLES20.GL_FLOAT, false, 16, quad)
             GLES20.glEnableVertexAttribArray(aPos)
