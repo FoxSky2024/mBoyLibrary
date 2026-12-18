@@ -90,6 +90,71 @@ object Persist {
         false
     }
 
+    // ---- Ajustes por usuario (GBALibrary/Users/<nombre>/ajustes.json) ----
+
+    private val USER_FILES = listOf("settings", "pawb")
+
+    /** Guarda los ajustes, el fondo de la segunda pantalla y el banner del usuario [id] en su carpeta. */
+    @Synchronized
+    fun saveUser(ctx: Context, id: String) {
+        try {
+            val dir = Users.configDir(DataDir.root(ctx), id)
+            val prefs = JSONObject()
+            for (name in USER_FILES) {
+                val o = JSONObject()
+                for ((k, v) in ctx.getSharedPreferences(name, Context.MODE_PRIVATE).all) {
+                    if (k.startsWith("__") || k in SKIP_KEYS || v == null) continue
+                    val e = JSONObject()
+                    when (v) {
+                        is Int -> e.put("t", "i").put("v", v)
+                        is Long -> e.put("t", "l").put("v", v)
+                        is Float -> e.put("t", "f").put("v", v.toDouble())
+                        is Boolean -> e.put("t", "b").put("v", v)
+                        is String -> e.put("t", "s").put("v", v)
+                        is Set<*> -> e.put("t", "ss").put("v", JSONArray(v.map { it.toString() }))
+                        else -> continue
+                    }
+                    o.put(k, e)
+                }
+                prefs.put(name, o)
+            }
+            File(dir, "ajustes.json").writeText(JSONObject().put("version", 1).put("prefs", prefs).toString(1))
+            val bg = File(ctx.filesDir, "dock_bg.jpg"); val t = File(dir, "dock_bg.jpg")
+            if (bg.exists()) bg.copyTo(t, true) else t.delete()
+        } catch (e: Exception) { Log.w(TAG, "No se pudieron guardar los ajustes del usuario", e) }
+    }
+
+    /** Aplica los ajustes del usuario [id]; si aun no tiene, parte de valores de fabrica. */
+    @Synchronized
+    fun loadUser(ctx: Context, id: String) {
+        try {
+            val dir = Users.configDir(DataDir.root(ctx), id)
+            val f = File(dir, "ajustes.json")
+            val prefs = if (f.exists()) JSONObject(f.readText()).optJSONObject("prefs") else null
+            for (name in USER_FILES) {
+                val sp = ctx.getSharedPreferences(name, Context.MODE_PRIVATE)
+                val ed = sp.edit()
+                for (k in sp.all.keys) if (!k.startsWith("__") && k !in SKIP_KEYS) ed.remove(k)
+                val o = prefs?.optJSONObject(name)
+                if (o != null) for (k in o.keys()) {
+                    if (k.startsWith("__") || k in SKIP_KEYS) continue
+                    val e = o.getJSONObject(k)
+                    when (e.getString("t")) {
+                        "i" -> ed.putInt(k, e.getInt("v"))
+                        "l" -> ed.putLong(k, e.getLong("v"))
+                        "f" -> ed.putFloat(k, e.getDouble("v").toFloat())
+                        "b" -> ed.putBoolean(k, e.getBoolean("v"))
+                        "s" -> ed.putString(k, e.getString("v"))
+                        "ss" -> { val a = e.getJSONArray("v"); ed.putStringSet(k, (0 until a.length()).map { a.getString(it) }.toSet()) }
+                    }
+                }
+                ed.commit()
+            }
+            val bg = File(ctx.filesDir, "dock_bg.jpg"); val t = File(dir, "dock_bg.jpg")
+            if (t.exists()) t.copyTo(bg, true) else bg.delete()
+        } catch (e: Exception) { Log.w(TAG, "No se pudieron cargar los ajustes del usuario", e) }
+    }
+
     // ---- Restaurar ----
 
     /**

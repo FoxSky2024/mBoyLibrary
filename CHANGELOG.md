@@ -1,3 +1,9 @@
+## 1.39.0
+- Estadísticas en rombo (hexágono) en el equipo, cajas y Pokédex; entradas de la Pokédex con tarjeta (número, nombre, tipo, sprite)
+- Huevo dibujado; Zonas solo muestra la ruta actual, con porcentajes por método que suman 100%
+- Música: iconos y lista de canciones; panel lateral sin parpadeo
+- Cada usuario guarda sus ajustes, fondo y banner en Users/<nombre>/
+
 ## 1.38.0
 - Segunda pantalla: zona actual en vivo (Esmeralda, Rojo Fuego, Verde Hoja) con Pokémon y rareza; pestañas Mapa (guardas el mapa del propio juego) y Música (sustituye al disco)
 - Ancho completo; L/R y controles bajo la segunda pantalla; panel lateral desplegable en horizontal

@@ -9,7 +9,7 @@ import java.io.File
 import java.util.UUID
 
 /** Un usuario de la app (como los perfiles de una consola). */
-data class AppUser(val id: String, val name: String, val color: Long)
+data class AppUser(val id: String, val name: String, val color: Long, val dir: String = id)
 
 /**
  * Usuarios estilo Xbox. Cada usuario tiene su propia biblioteca (juegos, favoritos, horas, progreso),
@@ -45,7 +45,7 @@ object Users {
             val arr = JSONArray(p.getString("list", "[]"))
             for (i in 0 until arr.length()) {
                 val o = arr.getJSONObject(i)
-                list.add(AppUser(o.getString("id"), o.optString("name", "Jugador"), o.optLong("color", PALETTE[0])))
+                list.add(AppUser(o.getString("id"), o.optString("name", "Jugador"), o.optLong("color", PALETTE[0]), o.optString("dir", o.getString("id"))))
             }
         } catch (e: Exception) { list.clear() }
         if (list.none { it.id == MAIN }) {
@@ -59,7 +59,7 @@ object Users {
 
     private fun save() {
         val arr = JSONArray()
-        list.forEach { arr.put(JSONObject().put("id", it.id).put("name", it.name).put("color", it.color)) }
+        list.forEach { arr.put(JSONObject().put("id", it.id).put("name", it.name).put("color", it.color).put("dir", it.dir)) }
         prefs?.edit()?.putString("list", arr.toString())?.putString("active", activeId.value)?.apply()
     }
 
@@ -68,10 +68,38 @@ object Users {
 
     /** Carpeta base de datos del usuario activo (la raiz de siempre para el principal). */
     fun baseDir(root: File, id: String = activeId.value): File =
-        if (id == MAIN) root else File(File(root, "Users"), id).apply { mkdirs() }
+        if (id == MAIN) root else configDir(root, id)
+
+    private fun folderName(name: String): String =
+        name.replace(Regex("[\\\\/:*?\"<>|]"), "_").trim().trim('.').take(24).ifBlank { "Jugador" }
+
+    private fun wantedDir(u: AppUser): String {
+        val base = folderName(u.name)
+        return if (list.any { it.id != u.id && it.dir.equals(base, true) }) base + "-" + u.id.take(4) else base
+    }
+
+    /**
+     * Carpeta propia del usuario: GBALibrary/Users/<nombre>/ (para todos, tambien el principal, cuyas partidas siguen en la raiz).
+     * Guarda sus ajustes, fondo, foto y, en los demas usuarios, partidas y biblioteca. Si cambia el nombre se renombra la carpeta.
+     */
+    @Synchronized
+    fun configDir(root: File, id: String = activeId.value): File {
+        val users = File(root, "Users")
+        val i = list.indexOfFirst { it.id == id }
+        if (i < 0) return File(users, id).apply { mkdirs() }
+        var u = list[i]
+        val want = wantedDir(u)
+        if (u.dir != want) {
+            val from = File(users, u.dir); val to = File(users, want)
+            users.mkdirs()
+            if (!to.exists() && (!from.exists() || from.renameTo(to))) { u = u.copy(dir = want); list[i] = u; save() }
+        }
+        return File(users, u.dir).apply { mkdirs() }
+    }
 
     fun add(name: String, color: Long): AppUser {
-        val u = AppUser(UUID.randomUUID().toString().replace("-", "").take(10), name.trim().ifBlank { "Jugador ${list.size + 1}" }.take(24), color)
+        val id = UUID.randomUUID().toString().replace("-", "").take(10)
+        val u = AppUser(id, name.trim().ifBlank { "Jugador ${list.size + 1}" }.take(24), color, id)
         list.add(u)
         save()
         return u
@@ -95,8 +123,12 @@ object Users {
     fun switchTo(ctx: Context, id: String) {
         val app = ctx.applicationContext
         if (list.none { it.id == id }) return
-        activeId.value = id
-        save()
+        if (id != activeId.value) {
+            Persist.saveUser(app, activeId.value) // ajustes, fondo y banner del que se va
+            activeId.value = id
+            save()
+            Persist.loadUser(app, id)             // los del que entra (o valores de fabrica si es nuevo)
+        }
         applyActive(app)
     }
 
@@ -104,6 +136,8 @@ object Users {
     fun applyActive(ctx: Context) {
         val app = ctx.applicationContext
         GameStore.get(app).reload()
+        Settings.reload(app)
+        Settings.dockBgStamp.intValue++
         Profile.reload(app)
         Settings.profileName.value = active().name
         Settings.bumpAvatar()
@@ -113,7 +147,7 @@ object Users {
     fun delete(ctx: Context, id: String) {
         if (id == MAIN) return
         val wasActive = activeId.value == id
-        try { File(File(DataDir.root(ctx), "Users"), id).deleteRecursively() } catch (e: Exception) { /* ignorado */ }
+        try { configDir(DataDir.root(ctx), id).deleteRecursively() } catch (e: Exception) { /* ignorado */ }
         try { ctx.applicationContext.getSharedPreferences("profile_$id", Context.MODE_PRIVATE).edit().clear().apply() } catch (e: Exception) { /* ignorado */ }
         list.removeAll { it.id == id }
         if (wasActive) activeId.value = MAIN

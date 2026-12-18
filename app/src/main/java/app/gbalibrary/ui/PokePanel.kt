@@ -113,7 +113,7 @@ fun PokePanel(game: Game, s: PokeSave, only: Int = 0) { // only: 0 todo, 1 sin l
                             Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).clickable { monSel = m }.background(if (m.shiny) Color(0x33FFD54F) else p.card).padding(vertical = 4.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            if (m.egg) Text("🥚", fontSize = 24.sp, modifier = Modifier.size(44.dp)) else PokeSprite(m.dex, 44.dp, shiny = m.shiny)
+                            if (m.egg) EggSprite(44.dp) else PokeSprite(m.dex, 44.dp, shiny = m.shiny)
                             Text((if (m.egg) "Huevo" else m.name) + (if (m.shiny) " ★" else ""), color = if (m.shiny) Color(0xFFFFD54F) else p.text, fontSize = 9.sp, maxLines = 1)
                             if (m.level > 0) Text("Nv${m.level}", color = p.dim, fontSize = 9.sp)
                         }

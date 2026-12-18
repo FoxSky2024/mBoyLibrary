@@ -26,6 +26,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTransformGestures
@@ -273,7 +279,7 @@ private fun MonInfo(m: SaveMon, gen: Int) {
     val info = if (m.egg) null else PokeData.get(ctx, m.dex)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (m.egg) Text("🥚", fontSize = 34.sp, modifier = Modifier.width(64.dp)) else PokeSprite(m.dex, 64.dp, shiny = m.shiny)
+            if (m.egg) EggSprite(64.dp) else PokeSprite(m.dex, 64.dp, shiny = m.shiny)
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text((if (m.egg) "Huevo" else m.nick.ifBlank { m.name }) + if (m.shiny) " ★" else "", color = if (m.shiny) Color(0xFFFFD54F) else p.text, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 if (!m.egg) Dim("#" + m.dex.toString().padStart(3, '0') + " " + m.name)
@@ -286,7 +292,7 @@ private fun MonInfo(m: SaveMon, gen: Int) {
         if (!m.egg) {
             val vals = m.stats ?: info?.stats
             if (vals != null) {
-                vals.forEachIndexed { i, v -> Stat(STAT_SHORT[i], v, if (m.stats != null) 400 else 255, p.accent) }
+                StatHex(vals, if (m.stats != null) 300 else 150, m.nature, m.hp, p.accent, p.text)
                 if (m.stats == null) Dim("Estadísticas base de la especie")
             }
             m.ivs?.let { Dim("IV  " + it.joinToString("/")) }
@@ -338,7 +344,7 @@ private fun HomeTab(game: Game, isPoke: Boolean, party: List<SaveMon>?, isLive: 
                             .clickable { sel = i }.padding(2.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
-                        if (m.egg) Text("🥚", fontSize = 18.sp, modifier = Modifier.width(30.dp)) else PokeSprite(m.dex, 30.dp, shiny = m.shiny)
+                        if (m.egg) EggSprite(30.dp) else PokeSprite(m.dex, 30.dp, shiny = m.shiny)
                         Column(Modifier.weight(1f)) {
                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text((if (m.egg) "Huevo" else m.nick.ifBlank { m.name }) + if (m.shiny) "★" else "", color = if (m.shiny) Color(0xFFFFD54F) else p.text, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
@@ -393,16 +399,13 @@ private fun DexTab(s: PokeSave, version: String?) {
             val own = s.owned[sel]; val seen = own || s.seen[sel]
             val info = PokeData.get(ctx, sel)
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (seen) PokeSprite(sel, 64.dp, shiny = sel in shinyDex) else Box(Modifier.size(64.dp))
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("#" + sel.toString().padStart(3, '0') + "  " + if (seen) Species.name(sel) else "???", color = p.text, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                        if (seen) info?.let { Types(it.types); Dim("${it.heightDm / 10f} m · ${it.weightHg / 10f} kg") }
-                        Text(if (own) "Capturado" else if (seen) "Visto" else "No encontrado", color = if (own) Color(0xFF4CD964) else p.dim, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                        if (sel in shinyDex) Text("★ Shiny en tu partida", color = Color(0xFFFFD54F), fontSize = 10.sp)
-                    }
+                DexHeader(sel, Species.name(sel), info?.types.orEmpty(), sel in shinyDex, seen, p.accent, p.text)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (own) "Capturado" else if (seen) "Visto" else "No encontrado", color = if (own) Color(0xFF4CD964) else p.dim, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    if (seen) info?.let { Dim("${it.heightDm / 10f} m · ${it.weightHg / 10f} kg") }
                 }
-                if (seen) info?.let { i -> i.stats.forEachIndexed { k, v -> Stat(STAT_SHORT[k], v, 255, p.accent) }; Dim("Total ${i.stats.sum()} (base)") }
+                if (sel in shinyDex) Text("★ Shiny en tu partida", color = Color(0xFFFFD54F), fontSize = 10.sp)
+                if (seen) info?.let { i -> StatHex(i.stats, 150, -1, -1, p.accent, p.text); Dim("Total ${i.stats.sum()} (base)") }
                 if (version != null) {
                     val enc = remember(sel, version) { Encounters.forSpecies(ctx, sel, version) }
                     Text("Dónde encontrarlo", color = p.accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -414,7 +417,7 @@ private fun DexTab(s: PokeSave, version: String?) {
                 }
             }
         },
-        leftWeight = 0.5f,
+        leftWeight = 0.42f,
     )
 }
 
@@ -438,7 +441,7 @@ private fun BoxTab(s: PokeSave) {
                         Modifier.aspectRatio(1f).clip(RoundedCornerShape(6.dp))
                             .background(if (i == sel) p.accent.copy(alpha = 0.35f) else if (m.shiny) Color(0x33FFD54F) else Color(0x22000000)).clickable { sel = i },
                         contentAlignment = Alignment.Center,
-                    ) { if (m.egg) Text("🥚", fontSize = 16.sp) else PokeSprite(m.dex, 36.dp, shiny = m.shiny) }
+                    ) { if (m.egg) EggSprite(36.dp) else PokeSprite(m.dex, 36.dp, shiny = m.shiny) }
                 }
             }
         },
@@ -449,51 +452,64 @@ private fun BoxTab(s: PokeSave) {
     )
 }
 
+private class ZRow(val head: String?, val e: Encounters.Enc?, val pct: Int)
+
 @Composable
 private fun ZonesTab(s: PokeSave?, version: String, zoneSlug: String?, zoneLabel: String?) {
     val p = LocalPalette.current
     val ctx = LocalContext.current.applicationContext
-    val areas = remember(version) { Encounters.areas(ctx, version) }
+    val all = remember(version) { Encounters.areas(ctx, version) }
+    // si se conoce la zona actual, solo se muestra esa (con sus pisos/salas si las tiene)
+    val here = remember(all, zoneSlug) { if (zoneSlug == null) null else all.filter { it.first == "$zoneSlug-area" || it.first.startsWith("$zoneSlug-") } }
+    val areas = here ?: all
     var sel by remember { mutableIntStateOf(0) }
-    // sigue al jugador: al cambiar de zona se selecciona sola
-    LaunchedEffect(zoneSlug, areas) {
-        if (zoneSlug == null) return@LaunchedEffect
-        val i = areas.indexOfFirst { it.first == "$zoneSlug-area" || it.first.startsWith("$zoneSlug-") }
-        if (i >= 0) sel = i
+    LaunchedEffect(zoneSlug) { sel = 0 }
+    val cur = areas.getOrNull(sel.coerceIn(0, (areas.size - 1).coerceAtLeast(0)))
+    val rows = remember(cur) {
+        val out = ArrayList<ZRow>()
+        cur?.second.orEmpty().groupBy { it.method }.toSortedMap().forEach { (m, l) ->
+            val total = l.sumOf { it.chance }.coerceAtLeast(1)
+            out.add(ZRow(Encounters.methodEs(m), null, 0))
+            l.sortedByDescending { it.chance }.forEach { e -> out.add(ZRow(null, e, if (total > 100) (e.chance * 100f / total).let { v -> if (v < 1f) 1 else v.toInt() } else e.chance)) }
+        }
+        out
     }
     TwoPane(
         left = {
-            if (zoneLabel != null) Text("📍 $zoneLabel", color = p.accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            if (zoneLabel != null) Text("📍 $zoneLabel", color = p.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 2)
             else Dim("Zonas de ${version.replaceFirstChar { it.uppercase() }}")
-            if (zoneLabel != null && zoneSlug != null && areas.none { it.first == "$zoneSlug-area" || it.first.startsWith("$zoneSlug-") }) Dim("Aquí no hay Pokémon salvajes.")
-            LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                itemsIndexed(areas) { i, a ->
-                    Text(Encounters.pretty(a.first), color = if (i == sel) p.onAccent else p.text, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(if (i == sel) p.accent else Color.Transparent).clickable { sel = i }.padding(horizontal = 6.dp, vertical = 4.dp))
+            if (here != null && here.isEmpty()) Dim("Aquí no hay Pokémon salvajes.")
+            if (here == null || here.size > 1) {
+                LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    itemsIndexed(areas) { i, a ->
+                        Text(Encounters.pretty(a.first), color = if (i == sel) p.onAccent else p.text, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(if (i == sel) p.accent else Color.Transparent).clickable { sel = i }.padding(horizontal = 6.dp, vertical = 4.dp))
+                    }
                 }
             }
         },
         right = {
-            val list = areas.getOrNull(sel)?.second.orEmpty().sortedByDescending { it.chance }
-            if (list.isEmpty()) Dim("Sin datos de esta zona.")
+            if (rows.isEmpty() && !(here != null && here.isEmpty())) Dim("Sin datos de esta zona.")
             LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                items2(list) { e ->
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                items2(rows) { r ->
+                    val e = r.e
+                    if (e == null) Text(r.head ?: "", color = p.accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 3.dp))
+                    else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         PokeSprite(e.dex, 30.dp)
                         Column(Modifier.weight(1f)) {
                             val got = s?.owned?.getOrNull(e.dex) == true
                             Text(Species.name(e.dex) + if (got) " ✓" else "", color = if (got) Color(0xFF4CD964) else p.text, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                            Dim(Encounters.methodEs(e.method) + " · Nv ${e.minL}" + (if (e.maxL != e.minL) "-${e.maxL}" else ""))
+                            Dim("Nv ${e.minL}" + (if (e.maxL != e.minL) "-${e.maxL}" else ""))
                         }
                         Column(horizontalAlignment = Alignment.End) {
-                            Text("${e.chance}%", color = p.accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                            Dim(Encounters.rarity(e.chance))
+                            Text("${r.pct}%", color = p.accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Dim(Encounters.rarity(r.pct))
                         }
                     }
                 }
             }
         },
-        leftWeight = 0.38f,
+        leftWeight = if (here != null && here.size <= 1) 0.3f else 0.38f,
     )
 }
 
@@ -504,38 +520,54 @@ private fun MusicTab() {
     var pos by remember { mutableIntStateOf(0) }
     var dur by remember { mutableIntStateOf(0) }
     var drag by remember { mutableStateOf<Float?>(null) }
+    var showList by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { while (true) { pos = Music.positionMs(); dur = Music.durationMs(); delay(400) } }
     val art = Music.art.value
     val playing = Music.playing.value
+    val sc = SliderDefaults.colors(thumbColor = p.accent, activeTrackColor = p.accent, inactiveTrackColor = p.card)
     fun fmt(ms: Int) = "%d:%02d".format(ms / 60000, ms / 1000 % 60)
     TwoPane(
         left = {
             Box(Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)).background(p.card), contentAlignment = Alignment.Center) {
                 if (art != null) Image(art, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                else Text("♪", color = p.accent, fontSize = 40.sp)
+                else androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.MusicNote, null, tint = p.accent, modifier = Modifier.size(40.dp))
             }
         },
         right = {
-            Text(Music.title.value.ifBlank { "Sin música" }, color = p.text, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Dim(Music.artist.value.ifBlank { "Pulsa ▶ para empezar" })
-            Spacer(Modifier.height(4.dp))
-            val frac = drag ?: if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else 0f
-            Slider(frac, onValueChange = { drag = it }, onValueChangeFinished = { drag?.let { Music.seekTo((it * dur).toInt()) }; drag = null },
-                colors = SliderDefaults.colors(thumbColor = p.accent, activeTrackColor = p.accent, inactiveTrackColor = p.card), modifier = Modifier.height(22.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Dim(fmt(pos)); Dim(fmt(dur)) }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                Text("⏮", color = p.text, fontSize = 22.sp, modifier = Modifier.clickable { Music.change(-1) }.padding(8.dp))
-                Text(if (playing) "⏸" else "▶", color = p.onAccent, fontSize = 20.sp,
-                    modifier = Modifier.clip(RoundedCornerShape(50)).background(p.accent).clickable { Music.toggle(ctx) }.padding(horizontal = 16.dp, vertical = 6.dp))
-                Text("⏭", color = p.text, fontSize = 22.sp, modifier = Modifier.clickable { Music.change(1) }.padding(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                MiniChip("Reproductor", !showList) { showList = false }
+                MiniChip("Lista (${Music.trackCount()})", showList) { showList = true }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Dim("Vol")
-                Slider(Settings.musicVolume.floatValue, onValueChange = { Settings.setMusicVolume(it); Music.applyVolume() },
-                    colors = SliderDefaults.colors(thumbColor = p.accent, activeTrackColor = p.accent, inactiveTrackColor = p.card), modifier = Modifier.height(22.dp))
+            Spacer(Modifier.height(3.dp))
+            if (showList) {
+                val titles = remember(Music.title.value) { Music.queueTitles(300) }
+                LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    itemsIndexed(titles) { i, t ->
+                        Text(t.ifBlank { "Pista ${i + 1}" }, color = if (i == 0) p.onAccent else p.text, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            fontWeight = if (i == 0) FontWeight.Bold else FontWeight.Normal,
+                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(if (i == 0) p.accent else Color.Transparent)
+                                .clickable { if (i != 0) Music.change(i) }.padding(horizontal = 6.dp, vertical = 4.dp))
+                    }
+                }
+            } else {
+                Text(Music.title.value.ifBlank { "Sin música" }, color = p.text, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Dim(Music.artist.value.ifBlank { "Pulsa play para empezar" })
+                val frac = drag ?: if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else 0f
+                Slider(frac, onValueChange = { drag = it }, onValueChangeFinished = { drag?.let { Music.seekTo((it * dur).toInt()) }; drag = null }, colors = sc, modifier = Modifier.height(22.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Dim(fmt(pos)); Dim(fmt(dur)) }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.SkipPrevious, null, tint = p.text, modifier = Modifier.size(34.dp).clip(RoundedCornerShape(50)).clickable { Music.change(-1) }.padding(4.dp))
+                    androidx.compose.material3.Icon(if (playing) androidx.compose.material.icons.Icons.Filled.Pause else androidx.compose.material.icons.Icons.Filled.PlayArrow, null, tint = p.onAccent,
+                        modifier = Modifier.size(44.dp).clip(RoundedCornerShape(50)).background(p.accent).clickable { Music.toggle(ctx) }.padding(8.dp))
+                    androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.SkipNext, null, tint = p.text, modifier = Modifier.size(34.dp).clip(RoundedCornerShape(50)).clickable { Music.change(1) }.padding(4.dp))
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Dim("Vol")
+                    Slider(Settings.musicVolume.floatValue, onValueChange = { Settings.setMusicVolume(it); Music.applyVolume() }, colors = sc, modifier = Modifier.height(22.dp))
+                }
             }
         },
-        leftWeight = 0.38f,
+        leftWeight = 0.3f,
     )
 }
 
