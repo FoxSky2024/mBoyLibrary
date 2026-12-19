@@ -9,6 +9,7 @@ import android.os.BatteryManager
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -587,13 +588,22 @@ private fun MusicTab(actions: DockActions) {
                 detectHorizontalDragGestures(onDragStart = { swipe = 0f }, onDragEnd = { if (swipe < -50f) showList = true else if (swipe > 50f) showList = false }, onDragCancel = { }) { _, d -> swipe += d }
             },
     ) {
-        // portada a la izquierda que se desvanece hacia la derecha
-        Box(Modifier.fillMaxHeight().fillMaxWidth(0.78f).clickable { showList = !showList }) {
+        // portada a la izquierda que se desvanece de verdad (mascara alfa) hasta desaparecer hacia la derecha
+        Box(
+            Modifier.fillMaxHeight().fillMaxWidth(0.9f).clickable { showList = !showList }
+                .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+                .drawWithContent {
+                    drawContent()
+                    drawRect(
+                        androidx.compose.ui.graphics.Brush.horizontalGradient(0f to Color.Black, 0.30f to Color.Black.copy(alpha = 0.75f), 0.75f to Color.Black.copy(alpha = 0.12f), 1f to Color.Transparent),
+                        blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+                    )
+                },
+        ) {
             if (art != null) Image(art, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = Alignment.CenterStart)
             else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
                 androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.MusicNote, null, tint = p.accent, modifier = Modifier.padding(start = 24.dp).size(48.dp))
             }
-            Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.horizontalGradient(0f to Color.Transparent, 0.35f to p.bg.copy(alpha = 0.25f), 1f to p.bg)))
         }
         Column(Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(0.62f).padding(horizontal = 10.dp, vertical = 6.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
