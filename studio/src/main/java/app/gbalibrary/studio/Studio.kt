@@ -20,7 +20,7 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
-enum class Kind(val label: String) { COLOR("Colores"), SIZE("Letra (sp)"), DIM("Medidas (dp)"), MS("Animaciones"), TEXT("Textos") }
+enum class Kind(val label: String) { COLOR("Colores"), SIZE("Letra (sp)"), DIM("Medidas (dp)"), MS("Animaciones"), TEXT("Textos"), FLOAT("Proporciones y transparencias"), FWEIGHT("Grosor de letra") }
 
 /** Un valor editable encontrado en el codigo: su posicion exacta en el archivo original. */
 class Token(val key: String, val kind: Kind, val file: String, val line: Int, val start: Int, val end: Int, val orig: String, val ctx: String, val fn: String = "")
@@ -79,7 +79,9 @@ object Studio {
         Kind.COLOR to Regex("Color\\(0x([0-9A-Fa-f]{8})\\)"),
         Kind.SIZE to Regex("(\\d+(?:\\.\\d+)?)\\.sp\\b"),
         Kind.DIM to Regex("(\\d+(?:\\.\\d+)?)\\.dp\\b"),
-        Kind.MS to Regex("(?:tween\\(\\s*(?:durationMillis\\s*=\\s*)?|durationMillis\\s*=\\s*)(\\d+)"),
+        Kind.MS to Regex("(?:tween\\(\\s*(?:durationMillis\\s*=\\s*)?|durationMillis\\s*=\\s*|delayMillis\\s*=\\s*)(\\d+)"),
+        Kind.FLOAT to Regex("(?:alpha\\s*=\\s*|\\.alpha\\(|\\.weight\\(|fillMax(?:Width|Height|Size)\\(|dampingRatio\\s*=\\s*|stiffness\\s*=\\s*)(\\d+(?:\\.\\d+)?)f\\b"),
+        Kind.FWEIGHT to Regex("(?<![\\w.])FontWeight\\.(Thin|ExtraLight|Light|Normal|Medium|SemiBold|Bold|ExtraBold|Black)\\b"),
         Kind.TEXT to Regex("\\b(?:Text|MiniChip|AppButton|AppChip|Subtitle|Dim)\\(\\s*\"([^\"\\\\\\x24\\n]{2,80})\""),
     )
 
@@ -172,6 +174,18 @@ object Studio {
         if (files.isNotEmpty() && projectName.isEmpty()) projectName = "proyecto"
     }
 
+    private fun insideString(line: String, col: Int): Boolean {
+        var n = 0; var i = 0
+        while (i < col) {
+            val c = line[i]
+            if (c == '\\') { i += 2; continue }
+            if (c == '\'' && i + 2 < line.length && line[i + 2] == '\'') { i += 3; continue }
+            if (c == '"') n++
+            i++
+        }
+        return n % 2 == 1
+    }
+
     private fun scan() {
         val out = ArrayList<Token>()
         for ((rel, text) in files) {
@@ -190,6 +204,7 @@ object Studio {
                         for (m in re.findAll(line)) {
                             val g = m.groups[1] ?: continue
                             val s = lineStart + g.range.first
+                            if (kind != Kind.TEXT && insideString(line, g.range.first)) continue
                             out.add(Token("$rel#$s", kind, rel, lineNo, s, lineStart + g.range.last + 1, g.value, tr.take(110), curFn))
                         }
                     }
@@ -257,7 +272,7 @@ object Studio {
 
     // ---------- estado, autoguardado y copias ----------
 
-    fun set(t: Token, v: String) { if (v == t.orig) edits.remove(t.key) else edits[t.key] = v; markDirty() }
+    fun set(t: Token, v: String) { if (v == t.orig) edits.remove(t.key) else edits[t.key] = v; markDirty(); Live.push(t.key, if (v == t.orig) null else v) }
     fun markDirty() { dirty = true }
 
     private fun stateJson(): JSONObject {
