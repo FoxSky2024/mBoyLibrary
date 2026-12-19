@@ -2,6 +2,7 @@
 
 package app.gbalibrary.ui
 
+import androidx.compose.animation.core.animateFloat
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
@@ -640,7 +641,7 @@ private fun MapTab(game: Game, actions: DockActions, curSection: Int?, onOpenZon
     var box by remember { mutableStateOf(androidx.compose.ui.unit.IntSize(1, 1)) }
     val map = rm
     val blink = androidx.compose.animation.core.rememberInfiniteTransition(label = "me")
-    val pulse by blink.animateFloat(0.4f, 1f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(800), androidx.compose.animation.core.RepeatMode.Reverse), label = "p")
+    val pulse by androidx.compose.animation.core.run { blink }.animateFloat(initialValue = 0.4f, targetValue = 1f, animationSpec = androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(800), androidx.compose.animation.core.RepeatMode.Reverse), label = "p")
     TwoPane(
         left = {
             Box(
