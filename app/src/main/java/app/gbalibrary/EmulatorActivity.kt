@@ -687,8 +687,8 @@ class EmulatorActivity : ComponentActivity() {
                     v.scaleMode = Settings.scale.intValue
                     v.brightness = Settings.brightness.floatValue
                     v.zoom = Settings.zoom.floatValue
-                    v.bgMode = Settings.bgMode.intValue
-                    v.bgColor = Settings.bgColor.intValue
+                    v.bgMode = Settings.emuBgMode.intValue
+                    v.bgColor = Settings.emuBgColor.intValue
                     v.panX = Settings.zoomPanX.floatValue
                     v.panY = Settings.zoomPanY.floatValue
                     v.blur = if (app.gbalibrary.ui.DiscNav.open.value) 1f else 0f

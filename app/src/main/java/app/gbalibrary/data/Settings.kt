@@ -32,8 +32,8 @@ object Settings {
     val filter = mutableIntStateOf(0) // 0 pixel perfect, 1 suave, 2 CRT
     val brightness = mutableFloatStateOf(1f)
     val scale = mutableIntStateOf(0)
-    val bgMode = mutableIntStateOf(2)
-    val bgColor = mutableIntStateOf(0xFF1E1233.toInt())
+    val emuBgMode = mutableIntStateOf(2)
+    val emuBgColor = mutableIntStateOf(0xFF1E1233.toInt())
     val showFps = mutableStateOf(false)
 
     // Audio
@@ -154,8 +154,8 @@ object Settings {
         dockTabs.intValue = p.getInt("dockTabs4", 511)
         brightness.floatValue = p.getFloat("brightness", 1f)
         scale.intValue = p.getInt("scale", 0)
-        bgMode.intValue = p.getInt("bgMode", 2)
-        bgColor.intValue = p.getInt("bgColor", 0xFF1E1233.toInt())
+        emuBgMode.intValue = p.getInt("emuBgMode", 2)
+        emuBgColor.intValue = p.getInt("emuBgColor", 0xFF1E1233.toInt())
         showFps.value = p.getBoolean("showFps", false)
         volume.intValue = p.getInt("volume", 100)
         muted.value = p.getBoolean("muted", false)
@@ -237,8 +237,8 @@ object Settings {
     fun setAutoSave(v: Boolean) { autoSave.value = v; edit { putBoolean("autoSave", v) } }
     fun setFilter(v: Int) { filter.intValue = v; edit { putInt("filter", v) } }
     fun setBrightness(v: Float) { brightness.floatValue = v; edit { putFloat("brightness", v) } }
-    fun setBgMode(v: Int) { bgMode.intValue = v; edit { putInt("bgMode", v) } }
-    fun setBgColor(v: Int) { bgColor.intValue = v; edit { putInt("bgColor", v) } }
+    fun setEmuBgMode(v: Int) { emuBgMode.intValue = v; edit { putInt("emuBgMode", v) } }
+    fun setEmuBgColor(v: Int) { emuBgColor.intValue = v; edit { putInt("emuBgColor", v) } }
     fun setScale(v: Int) { scale.intValue = v; edit { putInt("scale", v) } }
     fun setShowFps(v: Boolean) { showFps.value = v; edit { putBoolean("showFps", v) } }
     fun setVolume(v: Int) { volume.intValue = v; edit { putInt("volume", v) } }
