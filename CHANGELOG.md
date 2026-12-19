@@ -1,3 +1,9 @@
+## 1.43.0
+- Música: ya no se queda el título ni la imagen de la canción anterior al cambiar de tema
+- Perfil: los trofeos de juegos salen como número en la columna derecha; escaparate de hasta 5 platinos con portada de efecto platino
+- Datos por juego (GameData/<juego>): el mapa de la región se extrae una vez de tu ROM y se guarda; al entrar al juego se carga al instante (empieza por Esmeralda y Rojo Fuego)
+- Segunda pantalla: nueva fuente Minecraft (por defecto)
+
 ## 1.42.0
 - Mapas interactivos leídos de los datos del propio juego (Esmeralda y Rojo Fuego v1.0): toca un lugar y dice cuál es, marca dónde estás y enlaza con sus Pokémon
 - Logros: tarjeta nueva, sonidos nuevos, rareza (común a legendario), platino por juego (logros genéricos + Pokémon) y sala de trofeos en el perfil

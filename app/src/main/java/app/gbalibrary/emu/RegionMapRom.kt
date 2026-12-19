@@ -6,9 +6,9 @@ import android.graphics.Bitmap
 class RegionMap(
     val bmp: Bitmap,
     val grid: IntArray, val gw: Int, val gh: Int,
-    private val ox: Int, private val oy: Int,
+    val ox: Int, val oy: Int,
     val none: Int,
-    private val names: Map<Int, String>,
+    val names: Map<Int, String>,
 ) {
     val w get() = bmp.width
     val h get() = bmp.height
@@ -115,12 +115,60 @@ object RegionMapRom {
     /** Version del juego (0 = rev. original): cambia las direcciones. */
     private fun revision(): Int = (read(0xBC, 1)?.get(0)?.toInt() ?: -1) and 0xFF
 
-    fun get(code: String): RegionMap? {
+    /**
+     * Datos del juego: carpeta GBALibrary/GameData/<codigo>/ con el mapa ya extraido (map.png + map.json).
+     * La primera vez se lee de la ROM del jugador y se guarda; despues se carga al instante, sin buscar nada dentro del juego.
+     */
+    fun get(ctx: android.content.Context, code: String): RegionMap? {
         cache[code]?.let { return it }
-        val m = try { if (code == "BPEE") emerald() else if (code == "BPRE" && revision() == 0) fireRed() else null } catch (e: Throwable) { null }
-        if (m != null) cache[code] = m
-        return m
+        synchronized(this) {
+            cache[code]?.let { return it }
+            val dir = java.io.File(app.gbalibrary.data.DataDir.root(ctx), "GameData/$code")
+            var m = loadDisk(dir)
+            if (m == null) {
+                m = try { if (code == "BPEE") emerald() else if (code == "BPRE" && revision() == 0) fireRed() else null } catch (e: Throwable) { null }
+                if (m != null) saveDisk(dir, m)
+            }
+            if (m != null) cache[code] = m
+            return m
+        }
     }
+
+    /** Al entrar a un juego con datos: los prepara en segundo plano (si ya estan guardados solo los sube a memoria). */
+    fun prefetch(ctx: android.content.Context, code: String) {
+        if (!supported(code) || cache.containsKey(code)) return
+        val app = ctx.applicationContext
+        Thread { repeat(20) { if (get(app, code) != null) return@Thread; try { Thread.sleep(1500) } catch (e: Exception) { return@Thread } } }.start()
+    }
+
+    private const val PACK_VERSION = 1
+
+    private fun saveDisk(dir: java.io.File, m: RegionMap) {
+        try {
+            dir.mkdirs()
+            java.io.FileOutputStream(java.io.File(dir, "map.png")).use { m.bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            val o = org.json.JSONObject()
+            o.put("v", PACK_VERSION); o.put("gw", m.gw); o.put("gh", m.gh); o.put("ox", m.ox); o.put("oy", m.oy); o.put("none", m.none)
+            o.put("grid", org.json.JSONArray(m.grid.toList()))
+            val n = org.json.JSONObject(); m.names.forEach { (k, v) -> n.put(k.toString(), v) }; o.put("names", n)
+            java.io.File(dir, "map.json").writeText(o.toString())
+        } catch (e: Throwable) { /* sin cache: se vuelve a leer la proxima vez */ }
+    }
+
+    private fun loadDisk(dir: java.io.File): RegionMap? = try {
+        val jf = java.io.File(dir, "map.json"); val pf = java.io.File(dir, "map.png")
+        if (!jf.exists() || !pf.exists()) null else {
+            val o = org.json.JSONObject(jf.readText())
+            if (o.optInt("v") != PACK_VERSION) null else {
+                val bmp = android.graphics.BitmapFactory.decodeFile(pf.path)
+                val ga = o.getJSONArray("grid"); val gw = o.getInt("gw"); val gh = o.getInt("gh")
+                val nm = o.getJSONObject("names"); val names = HashMap<Int, String>()
+                nm.keys().forEach { k -> names[k.toInt()] = nm.getString(k) }
+                if (bmp == null || ga.length() != gw * gh) null
+                else RegionMap(bmp, IntArray(ga.length()) { ga.getInt(it) }, gw, gh, o.getInt("ox"), o.getInt("oy"), o.getInt("none"), names)
+            }
+        }
+    } catch (e: Throwable) { null }
 
     private fun emerald(): RegionMap? {
         val pal = read(0x59F73C, 64) ?: return null

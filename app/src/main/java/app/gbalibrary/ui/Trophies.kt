@@ -23,6 +23,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -208,6 +210,25 @@ private fun TrophyCell(name: String, desc: String, rarity: TRarity, icon: ImageV
             Text(name, color = if (earned) p.text else p.dim, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(desc, color = p.dim, fontSize = 10.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(rarity.label.uppercase(), color = rarity.color, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+        }
+    }
+}
+
+/** Portada con efecto platino: tinte plateado, brillo diagonal animado, marco y trofeo. */
+@Composable
+fun PlatinumCover(g: Game, modifier: Modifier = Modifier) {
+    val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "plat")
+    val sh by t.animateFloat(-0.4f, 1.4f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(2600, easing = androidx.compose.animation.core.LinearEasing)), label = "sh")
+    Box(modifier.border(2.dp, Brush.linearGradient(listOf(Color(0xFFF4F8FF), Color(0xFF8FA3BF), Color(0xFFE8EEF8))), RoundedCornerShape(8.dp))) {
+        CoverImage(g, Modifier.fillMaxSize())
+        Box(Modifier.matchParentSize().background(Color(0x3DBFD3F0)))
+        Box(Modifier.matchParentSize().drawWithContent {
+            drawContent()
+            val x = size.width * sh
+            drawRect(Brush.linearGradient(listOf(Color.Transparent, Color(0x99FFFFFF), Color.Transparent), start = Offset(x - size.width * 0.3f, 0f), end = Offset(x + size.width * 0.1f, size.height * 0.6f)))
+        })
+        Box(Modifier.align(Alignment.BottomEnd).padding(3.dp).size(18.dp).clip(CircleShape).background(Color(0xFFE5ECF6)), contentAlignment = Alignment.Center) {
+            Ic(Icons.Filled.EmojiEvents, size = 12.dp, tint = Color(0xFF5A6B85))
         }
     }
 }

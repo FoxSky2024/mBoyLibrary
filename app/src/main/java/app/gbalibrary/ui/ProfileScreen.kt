@@ -166,7 +166,6 @@ fun ProfileScreen(
                             StatBox(Icons.Filled.FavoriteBorder, "${st.favorites}", "Favoritos", Modifier.weight(1f))
                         }
                     }
-                    item { TrophyRoom(all, st) }
                     item {
                         Panel {
                             Text("ESCAPARATE", color = p.dim, fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -177,6 +176,18 @@ fun ProfileScreen(
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 picked.forEach { g ->
                                     Box(Modifier.width(84.dp).height(112.dp).clip(RoundedCornerShape(8.dp)).clickable { onOpenGame(g) }) { CoverImage(g, Modifier.fillMaxSize()) }
+                                }
+                            }
+                        }
+                    }
+                    item {
+                        val plats = Profile.platIds().mapNotNull { id -> all.firstOrNull { it.id == id && Profile.completeGames.containsKey(id) } }
+                        Panel {
+                            Text("PLATINOS", color = p.dim, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            if (plats.isEmpty()) Text("Completa todos los logros de un juego y elige hasta 5 platinos en Editar.", color = p.dim, fontSize = 12.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                plats.forEach { g ->
+                                    Box(Modifier.width(66.dp).height(90.dp).clip(RoundedCornerShape(8.dp)).clickable { onOpenGame(g) }) { PlatinumCover(g, Modifier.fillMaxSize()) }
                                 }
                             }
                         }
@@ -326,6 +337,16 @@ fun ProfileScreen(
                     }
                     item {
                         Panel {
+                            Text("PLATINOS (hasta 5)", color = p.dim, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            val pg = all.filter { Profile.completeGames.containsKey(it.id) }
+                            if (pg.isEmpty()) Text("Aún no tienes platinos.", color = p.dim, fontSize = 12.sp)
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                pg.forEach { g -> Pill(g.title.take(22), g.id in Profile.platIds()) { Sfx.click(); Profile.togglePlat(g.id) } }
+                            }
+                        }
+                    }
+                    item {
+                        Panel {
                             Text("ESCAPARATE (hasta 3 juegos)", color = p.dim, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             if (all.isEmpty()) Text("Añade juegos a la biblioteca para elegirlos.", color = p.dim, fontSize = 12.sp)
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -441,6 +462,8 @@ private fun ProfileSidebar(st: ProfileStats, status: StatusDef, ring: Color, sho
             Text(if (status.name == "En línea") "Conectado ahora" else status.name, color = status.color, fontSize = 20.sp)
         }
         SideCount("Logros", "${Profile.unlocked.size}/${AllBadges.size}") { onTab(0) }
+        SideCount("Trofeos de juegos", "${Profile.pokeUnlocked.size}") { }
+        SideCount("Platinos", "${Profile.completeGames.size}") { }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val got = st.badges
             got.take(8).forEach { b -> Box(Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)).background(p.card), contentAlignment = Alignment.Center) { Ic(b.icon, size = 26.dp, tint = p.accent) } }
