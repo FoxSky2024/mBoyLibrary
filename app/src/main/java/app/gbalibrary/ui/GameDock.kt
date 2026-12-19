@@ -897,12 +897,12 @@ private fun SettingsTab(actions: DockActions) {
                         Setting("Zoom del juego", "x${"%.1f".format(Settings.zoom.floatValue)}") { SliderS(Settings.zoom.floatValue, 0.4f..4f) { Settings.setZoom(it) } }
                         Setting("Fondo junto al juego", "") {
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                listOf("Negro", "Color", "Difuminado").forEachIndexed { i, n -> MiniChip(n, Settings.bgMode.intValue == i) { Settings.setBgMode(i) } }
+                                listOf("Negro", "Color", "Difuminado").forEachIndexed { i, n -> MiniChip(n, Settings.emuBgMode.intValue == i) { Settings.setEmuBgMode(i) } }
                             }
                         }
-                        if (Settings.bgMode.intValue == 1) FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        if (Settings.emuBgMode.intValue == 1) FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             listOf(0xFF1E1233, 0xFF14141A, 0xFF0F2A12, 0xFF260B0E, 0xFF070B1F, 0xFFEEF1F5).forEach { c ->
-                                Box(Modifier.size(22.dp).clip(CircleShape).background(Color(c)).border(if (Settings.bgColor.intValue == c.toInt()) 2.dp else 0.dp, Color.White, CircleShape).clickable { Settings.setBgColor(c.toInt()) })
+                                Box(Modifier.size(22.dp).clip(CircleShape).background(Color(c)).border(if (Settings.emuBgColor.intValue == c.toInt()) 2.dp else 0.dp, Color.White, CircleShape).clickable { Settings.setEmuBgColor(c.toInt()) })
                             }
                         }
                         Dim("Pellizca la pantalla del juego: menos de x1 la aleja (ves más fondo), más la acerca; con zoom, arrástrala para moverla.")

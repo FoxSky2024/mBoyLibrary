@@ -230,7 +230,7 @@ private fun VideoTab(a: MenuActions) {
         color = LocalPalette.current.dim,
     )
     GmLabel("Fondo junto al juego")
-    GmChips(listOf("Negro", "Color", "Difuminado"), Settings.bgMode.intValue) { Settings.setBgMode(it) }
+    GmChips(listOf("Negro", "Color", "Difuminado"), Settings.emuBgMode.intValue) { Settings.setEmuBgMode(it) }
     GmSwitch("Mostrar FPS", Settings.showFps.value) { Settings.setShowFps(it) }
     GmLabel("Orientación del emulador")
     GmChips(listOf("Automática", "Horizontal", "Vertical"), Settings.orientation.intValue) { Settings.setOrientation(it) }
