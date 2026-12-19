@@ -106,7 +106,7 @@ object PokeAchievements {
             // platino del juego: todos sus logros; en los Pokemon hace falta poder leer el guardado
             val ready = !isPoke || sav != null
             if (ready && list.isNotEmpty() && list.all { it.ok } && Profile.markComplete(g.id)) {
-                toasts.add(AchToast("Platino: ${g.title}", "Todos los logros del juego conseguidos", Icons.Filled.EmojiEvents, true, Rarity.PLATINO))
+                toasts.add(AchToast("Platino: ${g.title}", "Todos los logros del juego conseguidos", Icons.Filled.EmojiEvents, true, TRarity.PLATINO))
             }
         }
         return toasts

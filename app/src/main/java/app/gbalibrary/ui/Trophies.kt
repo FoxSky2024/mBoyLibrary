@@ -38,7 +38,7 @@ import app.gbalibrary.data.Profile
 import java.io.File
 
 /** Rareza de un logro (de comun a legendario) y el platino, que solo se da al completar todo un juego o todo el perfil. */
-enum class Rarity(val label: String, val color: Color, val paw: Int) {
+enum class TRarity(val label: String, val color: Color, val paw: Int) {
     COMUN("Común", Color(0xFFCD8B4E), 10),
     POCO("Poco común", Color(0xFFB8C4D0), 20),
     RARO("Raro", Color(0xFFFFC83D), 35),
@@ -48,30 +48,30 @@ enum class Rarity(val label: String, val color: Color, val paw: Int) {
 }
 
 private val BADGE_RARITY = mapOf(
-    "first" to Rarity.COMUN, "fav" to Rarity.COMUN, "shot" to Rarity.COMUN, "hab" to Rarity.COMUN,
-    "coll" to Rarity.POCO, "h10" to Rarity.POCO, "save" to Rarity.POCO,
-    "done" to Rarity.RARO, "lv10" to Rarity.RARO, "h100" to Rarity.EPICO,
+    "first" to TRarity.COMUN, "fav" to TRarity.COMUN, "shot" to TRarity.COMUN, "hab" to TRarity.COMUN,
+    "coll" to TRarity.POCO, "h10" to TRarity.POCO, "save" to TRarity.POCO,
+    "done" to TRarity.RARO, "lv10" to TRarity.RARO, "h100" to TRarity.EPICO,
 )
 
-fun badgeRarity(id: String): Rarity = BADGE_RARITY[id] ?: Rarity.COMUN
+fun badgeRarity(id: String): TRarity = BADGE_RARITY[id] ?: TRarity.COMUN
 
-private val GENERIC_R = mapOf("g_first" to Rarity.COMUN, "g_back" to Rarity.COMUN, "g_save" to Rarity.POCO, "g_fav" to Rarity.COMUN,
-    "g_30m" to Rarity.COMUN, "g_2h" to Rarity.POCO, "g_5h" to Rarity.RARO, "g_10h" to Rarity.EPICO, "g_20h" to Rarity.LEGENDARIO)
+private val GENERIC_R = mapOf("g_first" to TRarity.COMUN, "g_back" to TRarity.COMUN, "g_save" to TRarity.POCO, "g_fav" to TRarity.COMUN,
+    "g_30m" to TRarity.COMUN, "g_2h" to TRarity.POCO, "g_5h" to TRarity.RARO, "g_10h" to TRarity.EPICO, "g_20h" to TRarity.LEGENDARIO)
 
 /** Rareza de la clave de un logro de juego (generico "g_…" o de Pokemon). */
-fun keyRarity(key: String): Rarity = if (key.startsWith("g_")) GENERIC_R[key] ?: Rarity.COMUN else pokeRarity(key)
+fun keyRarity(key: String): TRarity = if (key.startsWith("g_")) GENERIC_R[key] ?: TRarity.COMUN else pokeRarity(key)
 
-fun pokeRarity(key: String): Rarity = when (key) {
-    "first", "party6", "dex10", "dex25", "pikachu" -> Rarity.COMUN
-    "dex50", "starters", "eevee", "eeveelutions", "pichu", "gardevoir", "dragonite", "tyranitar" -> Rarity.POCO
-    "dex100", "dex200", "lv100", "shiny1", "salamence", "metagross", "snorlax", "birds", "beasts", "lati" -> Rarity.RARO
-    "dex300", "shiny3", "mewtwo", "lugia", "hooh", "kyogre", "groudon", "regis" -> Rarity.EPICO
-    "dexall", "mew", "celebi", "jirachi", "deoxys", "rayquaza" -> Rarity.LEGENDARIO
-    else -> Rarity.POCO
+fun pokeRarity(key: String): TRarity = when (key) {
+    "first", "party6", "dex10", "dex25", "pikachu" -> TRarity.COMUN
+    "dex50", "starters", "eevee", "eeveelutions", "pichu", "gardevoir", "dragonite", "tyranitar" -> TRarity.POCO
+    "dex100", "dex200", "lv100", "shiny1", "salamence", "metagross", "snorlax", "birds", "beasts", "lati" -> TRarity.RARO
+    "dex300", "shiny3", "mewtwo", "lugia", "hooh", "kyogre", "groudon", "regis" -> TRarity.EPICO
+    "dexall", "mew", "celebi", "jirachi", "deoxys", "rayquaza" -> TRarity.LEGENDARIO
+    else -> TRarity.POCO
 }
 
 /** Un logro de un juego concreto: generico (tiempo, partidas guardadas…) o de Pokemon (leido del guardado). */
-class GAch(val key: String, val name: String, val desc: String, val icon: ImageVector, val rarity: Rarity, val ok: Boolean)
+class GAch(val key: String, val name: String, val desc: String, val icon: ImageVector, val rarity: TRarity, val ok: Boolean)
 
 object GameAchs {
     private fun hasSave(ctx: Context, g: Game): Boolean {
@@ -82,15 +82,15 @@ object GameAchs {
 
     /** Logros genericos de cualquier juego. */
     fun generic(ctx: Context, g: Game): List<GAch> = listOf(
-        GAch("g_first", "Primera partida", "Abre el juego por primera vez", Icons.Filled.PlayArrow, Rarity.COMUN, g.launches >= 1 || g.playSeconds > 0),
-        GAch("g_back", "Volviendo por más", "Abre el juego 5 veces", Icons.Filled.Replay, Rarity.COMUN, g.launches >= 5),
-        GAch("g_save", "Partida guardada", "Guarda tu progreso", Icons.Filled.Save, Rarity.POCO, hasSave(ctx, g)),
-        GAch("g_fav", "Favorito", "Márcalo como favorito", Icons.Filled.Favorite, Rarity.COMUN, g.favorite),
-        GAch("g_30m", "Calentando", "30 minutos de juego", Icons.Filled.Schedule, Rarity.COMUN, g.playSeconds >= 1800),
-        GAch("g_2h", "Enganchado", "2 horas de juego", Icons.Filled.Schedule, Rarity.POCO, g.playSeconds >= 7200),
-        GAch("g_5h", "Dedicación", "5 horas de juego", Icons.Filled.Schedule, Rarity.RARO, g.playSeconds >= 18000),
-        GAch("g_10h", "Maratón", "10 horas de juego", Icons.Filled.Schedule, Rarity.EPICO, g.playSeconds >= 36000),
-        GAch("g_20h", "Leyenda", "20 horas de juego", Icons.Filled.Schedule, Rarity.LEGENDARIO, g.playSeconds >= 72000),
+        GAch("g_first", "Primera partida", "Abre el juego por primera vez", Icons.Filled.PlayArrow, TRarity.COMUN, g.launches >= 1 || g.playSeconds > 0),
+        GAch("g_back", "Volviendo por más", "Abre el juego 5 veces", Icons.Filled.Replay, TRarity.COMUN, g.launches >= 5),
+        GAch("g_save", "Partida guardada", "Guarda tu progreso", Icons.Filled.Save, TRarity.POCO, hasSave(ctx, g)),
+        GAch("g_fav", "Favorito", "Márcalo como favorito", Icons.Filled.Favorite, TRarity.COMUN, g.favorite),
+        GAch("g_30m", "Calentando", "30 minutos de juego", Icons.Filled.Schedule, TRarity.COMUN, g.playSeconds >= 1800),
+        GAch("g_2h", "Enganchado", "2 horas de juego", Icons.Filled.Schedule, TRarity.POCO, g.playSeconds >= 7200),
+        GAch("g_5h", "Dedicación", "5 horas de juego", Icons.Filled.Schedule, TRarity.RARO, g.playSeconds >= 18000),
+        GAch("g_10h", "Maratón", "10 horas de juego", Icons.Filled.Schedule, TRarity.EPICO, g.playSeconds >= 36000),
+        GAch("g_20h", "Leyenda", "20 horas de juego", Icons.Filled.Schedule, TRarity.LEGENDARIO, g.playSeconds >= 72000),
     )
 
     /** Todos los logros del juego: genericos + (si es Pokemon y se puede leer el guardado) los de Pokemon. */
@@ -103,7 +103,7 @@ object GameAchs {
 
 /** Medalla/trofeo con el color de su rareza. */
 @Composable
-fun Medal(rarity: Rarity, icon: ImageVector, earned: Boolean, size: Dp = 44.dp, modifier: Modifier = Modifier) {
+fun Medal(rarity: TRarity, icon: ImageVector, earned: Boolean, size: Dp = 44.dp, modifier: Modifier = Modifier) {
     val c = if (earned) rarity.color else Color(0xFF5A6370)
     Box(
         modifier.size(size).clip(CircleShape)
@@ -121,7 +121,7 @@ fun Medal(rarity: Rarity, icon: ImageVector, earned: Boolean, size: Dp = 44.dp, 
 fun TrophyRoom(all: List<Game>, st: ProfileStats) {
     val p = LocalPalette.current
     val ctx = androidx.compose.ui.platform.LocalContext.current.applicationContext
-    var filter by remember { mutableStateOf<Rarity?>(null) }
+    var filter by remember { mutableStateOf<TRarity?>(null) }
     var openGame by remember { mutableStateOf<String?>(null) }
     val gotBadges = st.badges.map { it.id }
     // desbloqueados por juego (clave "<id>|<logro>") y platinos de juego
@@ -130,18 +130,18 @@ fun TrophyRoom(all: List<Game>, st: ProfileStats) {
         g to keys
     }.filter { it.second.isNotEmpty() }.sortedByDescending { it.second.size }
     val platGames = all.count { Profile.completeGames.containsKey(it.id) }
-    val counts = HashMap<Rarity, Int>()
+    val counts = HashMap<TRarity, Int>()
     st.badges.forEach { counts.merge(badgeRarity(it.id), 1, Int::plus) }
     for ((_, keys) in perGame) keys.forEach { k ->
         counts.merge(keyRarity(k), 1, Int::plus)
     }
-    if (Profile.platinumDone) counts.merge(Rarity.PLATINO, 1, Int::plus)
-    counts.merge(Rarity.PLATINO, platGames, Int::plus)
+    if (Profile.platinumDone) counts.merge(TRarity.PLATINO, 1, Int::plus)
+    counts.merge(TRarity.PLATINO, platGames, Int::plus)
 
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.panel).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("TROFEOS", color = p.dim, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Rarity.values().reversed().forEach { r ->
+            TRarity.values().reversed().forEach { r ->
                 val sel = filter == r
                 Row(
                     Modifier.clip(RoundedCornerShape(50)).background(if (sel) r.color.copy(alpha = 0.35f) else p.card)
@@ -157,7 +157,7 @@ fun TrophyRoom(all: List<Game>, st: ProfileStats) {
         // perfil
         Text("PERFIL  ${gotBadges.size}/${AllBadges.size}" + if (Profile.platinumDone) "  ·  PLATINO" else "", color = p.dim, fontSize = 11.sp, fontWeight = FontWeight.Bold)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (Profile.platinumDone && (filter == null || filter == Rarity.PLATINO)) TrophyCell("Platino", "Todos los logros del perfil", Rarity.PLATINO, Icons.Filled.EmojiEvents, true)
+            if (Profile.platinumDone && (filter == null || filter == TRarity.PLATINO)) TrophyCell("Platino", "Todos los logros del perfil", TRarity.PLATINO, Icons.Filled.EmojiEvents, true)
             AllBadges.filter { filter == null || filter == badgeRarity(it.id) }.forEach { b ->
                 TrophyCell(b.name, b.desc, badgeRarity(b.id), b.icon, b.id in gotBadges)
             }
@@ -173,9 +173,9 @@ fun TrophyRoom(all: List<Game>, st: ProfileStats) {
                     Box(Modifier.width(30.dp).height(40.dp).clip(RoundedCornerShape(5.dp))) { CoverImage(g, Modifier.fillMaxSize()) }
                     Column(Modifier.weight(1f)) {
                         Text(g.title, color = p.text, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("${keys.size} logros" + if (plat) "  ·  PLATINO" else "", color = if (plat) Rarity.PLATINO.color else p.dim, fontSize = 11.sp)
+                        Text("${keys.size} logros" + if (plat) "  ·  PLATINO" else "", color = if (plat) TRarity.PLATINO.color else p.dim, fontSize = 11.sp)
                     }
-                    if (plat) Medal(Rarity.PLATINO, Icons.Filled.EmojiEvents, true, 34.dp)
+                    if (plat) Medal(TRarity.PLATINO, Icons.Filled.EmojiEvents, true, 34.dp)
                 }
                 if (open) {
                     val sav = remember(g.id) { try { File(DataDir.saves(ctx), "${g.id}.sav").takeIf { it.exists() }?.let { app.gbalibrary.savedata.PokeSaves.read(it) } } catch (e: Exception) { null } }
@@ -197,7 +197,7 @@ fun TrophyRoom(all: List<Game>, st: ProfileStats) {
 }
 
 @Composable
-private fun TrophyCell(name: String, desc: String, rarity: Rarity, icon: ImageVector, earned: Boolean) {
+private fun TrophyCell(name: String, desc: String, rarity: TRarity, icon: ImageVector, earned: Boolean) {
     val p = LocalPalette.current
     Row(
         Modifier.widthIn(min = 150.dp, max = 190.dp).clip(RoundedCornerShape(10.dp)).background(p.card).padding(6.dp),

@@ -47,7 +47,7 @@ import androidx.compose.ui.unit.sp
 import app.gbalibrary.data.Profile
 import kotlinx.coroutines.delay
 
-class AchToast(val title: String, val desc: String, val icon: ImageVector, val platinum: Boolean, val rarity: Rarity = if (platinum) Rarity.PLATINO else Rarity.COMUN)
+class AchToast(val title: String, val desc: String, val icon: ImageVector, val platinum: Boolean, val rarity: TRarity = if (platinum) TRarity.PLATINO else TRarity.COMUN)
 
 /** Sonidos de logro: res/raw/achievement.wav y platinum.wav (acorde largo, como un platino). */
 object AchSound {
@@ -82,7 +82,7 @@ object Achievements {
         }
         if (!Profile.platinumDone && AllBadges.all { Profile.unlocked.containsKey(it.id) }) {
             Profile.markPlatinum()
-            queue.add(AchToast("Platino del perfil", "Has conseguido todos los logros", Icons.Filled.EmojiEvents, true, Rarity.PLATINO))
+            queue.add(AchToast("Platino del perfil", "Has conseguido todos los logros", Icons.Filled.EmojiEvents, true, TRarity.PLATINO))
         }
     }
 }
@@ -97,7 +97,7 @@ fun AchievementToastHost() {
     LaunchedEffect(cur) {
         if (cur != null) {
             app.gbalibrary.data.Pawb.earn(cur.rarity.paw)
-            AchSound.play(cur.rarity >= Rarity.LEGENDARIO)
+            AchSound.play(cur.rarity >= TRarity.LEGENDARIO)
             visible = true
             shine.snapTo(0f); life.snapTo(1f)
             val show = if (cur.platinum) 5500 else 3800
@@ -134,7 +134,7 @@ fun AchievementToastHost() {
                             val x = (size.width + 160f) * shine.value - 160f
                             drawRect(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.25f), Color.Transparent),
                                 start = androidx.compose.ui.geometry.Offset(x, 0f), end = androidx.compose.ui.geometry.Offset(x + 160f, size.height)))
-                            if (cur.rarity >= Rarity.EPICO) {
+                            if (cur.rarity >= TRarity.EPICO) {
                                 // destellos
                                 for (i in 0 until 7) {
                                     val a = Math.toRadians((spin + i * 51.4)).toFloat()
