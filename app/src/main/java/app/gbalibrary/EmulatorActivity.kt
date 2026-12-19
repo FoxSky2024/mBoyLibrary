@@ -657,10 +657,14 @@ class EmulatorActivity : ComponentActivity() {
                 if (pendingSongKey.isNotEmpty()) pickSongImageFile.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
             },
         )
+        var dockOpen by remember { mutableStateOf(false) }
+        val sideWdp = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp * 0.5f).dp
+        // con la segunda pantalla abierta el juego se acomoda entero en el espacio libre (no queda tapado)
+        val gameInset by androidx.compose.animation.core.animateDpAsState(if (dockSide && dockOpen) sideWdp else 0.dp, label = "inset")
         Box(Modifier.fillMaxSize().background(Color.Black)) {
           androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
             AndroidView(
-                modifier = (if (dockOn) Modifier.fillMaxWidth().fillMaxHeight(0.32f) else Modifier.fillMaxSize()).then(
+                modifier = (if (dockOn) Modifier.fillMaxWidth().fillMaxHeight(0.32f) else Modifier.fillMaxSize().padding(end = gameInset)).then(
                     if (app.gbalibrary.ui.systemOf(game) == "DS") Modifier else Modifier.pointerInput(Unit) {
                         // pellizco = zoom; arrastrar con zoom activo = mover la imagen
                         detectTransformGestures { _, pan, z, _ ->
@@ -725,24 +729,22 @@ class EmulatorActivity : ComponentActivity() {
             if (Settings.pipOnTop.value && !dockOn) PipOverlay()
 
             if (dockSide && !editing.value) {
-                var open by remember { mutableStateOf(false) }
-                val sideW = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp * 0.5f).dp
-                val shift by androidx.compose.animation.core.animateDpAsState(if (open) 0.dp else sideW, label = "side")
-                // se abre deslizando desde el borde derecho hacia la izquierda y se cierra deslizando hacia la derecha o tocando fuera
-                if (open) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { open = false } })
+                val sideW = sideWdp
+                val shift by androidx.compose.animation.core.animateDpAsState(if (dockOpen) 0.dp else sideW, label = "side")
+                // se abre deslizando desde el borde derecho hacia la izquierda y se cierra deslizando el panel hacia la derecha
                 Row(Modifier.align(Alignment.CenterEnd).fillMaxHeight().offset(x = shift)) {
-                    if (open || shift < sideW) Box(
+                    if (dockOpen || shift < sideW) Box(
                         Modifier.width(sideW).fillMaxHeight().pointerInput(Unit) {
                             var acc = 0f
-                            detectHorizontalDragGestures(onDragStart = { acc = 0f }, onDragEnd = { if (acc > 60f) open = false }, onDragCancel = { }) { _, d -> acc += d }
+                            detectHorizontalDragGestures(onDragStart = { acc = 0f }, onDragEnd = { if (acc > 60f) dockOpen = false }, onDragCancel = { }) { _, d -> acc += d }
                         },
                     ) { app.gbalibrary.ui.GameDock(game, dockActions, Modifier.fillMaxSize()) }
                     else Box(Modifier.width(sideW))
                 }
-                if (!open) Box(
+                if (!dockOpen) Box(
                     Modifier.align(Alignment.CenterEnd).width(28.dp).fillMaxHeight(0.7f).pointerInput(Unit) {
                         var acc = 0f
-                        detectHorizontalDragGestures(onDragStart = { acc = 0f }, onDragEnd = { if (acc < -40f) open = true }, onDragCancel = { }) { _, d -> acc += d }
+                        detectHorizontalDragGestures(onDragStart = { acc = 0f }, onDragEnd = { if (acc < -40f) dockOpen = true }, onDragCancel = { }) { _, d -> acc += d }
                     },
                 )
             }

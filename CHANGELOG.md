@@ -1,3 +1,8 @@
+## 1.45.0
+- Huevo más pequeño (tamaño parecido al de los demás sprites)
+- Música: la portada se desvanece de verdad hasta desaparecer hacia la derecha
+- Segunda pantalla en horizontal: al abrirla, el juego se acomoda entero en el espacio libre en vez de quedar tapado
+
 ## 1.44.0
 - La app pasa a llamarse GPokeSky
 - Huevo con el sprite pixel art nuevo

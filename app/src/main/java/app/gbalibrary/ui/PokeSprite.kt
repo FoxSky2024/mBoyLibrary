@@ -50,8 +50,10 @@ fun PokeSprite(dex: Int, size: Dp, shiny: Boolean = false, dim: Boolean = false)
 /** Huevo Pokémon (sprite pixel art), para el equipo y las cajas. */
 @Composable
 fun EggSprite(size: Dp) {
-    Image(
-        ImageBitmap.imageResource(app.gbalibrary.R.drawable.egg), null, Modifier.size(size),
-        contentScale = ContentScale.Fit, filterQuality = androidx.compose.ui.graphics.FilterQuality.None,
-    )
+    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+        Image(
+            ImageBitmap.imageResource(app.gbalibrary.R.drawable.egg), null, Modifier.size(size * 0.62f),
+            contentScale = ContentScale.Fit, filterQuality = androidx.compose.ui.graphics.FilterQuality.None,
+        )
+    }
 }
