@@ -148,7 +148,7 @@ private fun HomeTab() {
         }
         Card {
             Text("2. Editar", color = Color.White, fontWeight = FontWeight.Bold)
-            Text("Abre "Pantallas": eliges una pantalla y una de sus funciones, ves cómo queda dibujada y tocas cada pieza para cambiarla. Cada cambio se guarda solo al instante y cada ${Studio.backupMin} min se crea una copia de seguridad (pestaña Copias).", color = Dim, fontSize = 12.sp)
+            Text("Abre «Pantallas»: eliges una pantalla y una de sus funciones, ves cómo queda dibujada y tocas cada pieza para cambiarla. Cada cambio se guarda solo al instante y cada ${Studio.backupMin} min se crea una copia de seguridad (pestaña Copias).", color = Dim, fontSize = 12.sp)
             Text("Cambios hechos: ${Studio.changedTokens().size} · último guardado ${fmtTime(Studio.lastSave)} · última copia ${fmtTime(Studio.lastBackup)}", color = Accent, fontSize = 12.sp)
         }
         Card {
