@@ -2,6 +2,7 @@ package app.gbalibrary.ui
 
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
+import androidx.compose.ui.res.imageResource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
@@ -50,7 +51,7 @@ fun PokeSprite(dex: Int, size: Dp, shiny: Boolean = false, dim: Boolean = false)
 @Composable
 fun EggSprite(size: Dp) {
     Image(
-        androidx.compose.ui.res.imageResource(app.gbalibrary.R.drawable.egg), null, Modifier.size(size),
+        ImageBitmap.imageResource(app.gbalibrary.R.drawable.egg), null, Modifier.size(size),
         contentScale = ContentScale.Fit, filterQuality = androidx.compose.ui.graphics.FilterQuality.None,
     )
 }
