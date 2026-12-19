@@ -24,7 +24,7 @@ object DockStyles {
         Preset("Claro", 0xFFEEF1F5.toInt(), 0xFFDDE4EC.toInt(), 0xFF1E6FB8.toInt()),
     )
     val CUSTOM get() = presets.size
-    val fonts = listOf("Predeterminada", "Monoespaciada", "Serif", "Sans", "Cursiva")
+    val fonts = listOf("Predeterminada", "Monoespaciada", "Serif", "Sans", "Cursiva", "Minecraft")
 
     fun colors(): Triple<Color, Color, Color> {
         val i = Settings.dockPreset.intValue
@@ -43,11 +43,14 @@ object DockStyles {
     private fun lerp2(a: Color, b: Color) = androidx.compose.ui.graphics.lerp(a, b, 0.35f)
     private fun Color.luminanceOver() = this.luminance() > 0.5f
 
+    val Minecraft = FontFamily(androidx.compose.ui.text.font.Font(app.gbalibrary.R.font.minecraft))
+
     fun family(): FontFamily? = when (Settings.dockFont.intValue) {
         1 -> FontFamily.Monospace
         2 -> FontFamily.Serif
         3 -> FontFamily.SansSerif
         4 -> FontFamily.Cursive
+        5 -> Minecraft
         else -> null
     }
 }

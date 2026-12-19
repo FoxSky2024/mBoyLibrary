@@ -294,7 +294,14 @@ object Music {
         readMetadata(ctx.applicationContext, uri)
     }
 
+    @Volatile private var metaSeq = 0
+
     private fun readMetadata(ctx: Context, uri: Uri) {
+        val seq = ++metaSeq
+        // borra lo anterior al instante: nunca se queda el titulo/imagen de la cancion previa
+        title.value = try { DocumentFile.fromSingleUri(ctx, uri)?.name?.substringBeforeLast('.') } catch (e: Exception) { null } ?: "Música"
+        artist.value = ""
+        art.value = null
         val fallback = try { DocumentFile.fromSingleUri(ctx, uri)?.name?.substringBeforeLast('.') } catch (e: Exception) { null }
         io.execute {
             var t: String? = null
@@ -325,6 +332,7 @@ object Music {
             if (bmp == null) bmp = ArtFolder.pick(ctx, uri.toString(), t ?: "", fallback ?: "") // carpeta de imagenes, automatica
             if (bmp == null) bmp = defaultCover(ctx) // sin portada: la de por defecto
             main.post {
+                if (seq != metaSeq) return@post // ya cambio de cancion
                 title.value = t?.takeIf { it.isNotBlank() } ?: fallback ?: "Música"
                 artist.value = a ?: ""
                 art.value = bmp

@@ -106,6 +106,7 @@ private fun DockBody(game: Game, actions: DockActions, modifier: Modifier) {
             delay(3000)
         }
     }
+    LaunchedEffect(game.id) { app.gbalibrary.emu.RegionMapRom.prefetch(ctx, game.code) }
     val live = remember(game.id) { LiveParty() }
     var liveParty by remember(game.id) { mutableStateOf<List<SaveMon>?>(null) }
     LaunchedEffect(tab, game.id) {
@@ -625,7 +626,7 @@ private fun MapTab(game: Game, actions: DockActions, curSection: Int?, onOpenZon
     val rm by produceState<app.gbalibrary.emu.RegionMap?>(null, game.id) {
         if (!fromRom) return@produceState
         repeat(12) {
-            val m = withContext(Dispatchers.Default) { app.gbalibrary.emu.RegionMapRom.get(game.code) }
+            val m = withContext(Dispatchers.Default) { app.gbalibrary.emu.RegionMapRom.get(ctx.applicationContext, game.code) }
             if (m != null) { value = m; return@produceState }
             delay(1500)
         }

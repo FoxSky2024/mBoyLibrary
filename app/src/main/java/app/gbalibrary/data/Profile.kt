@@ -69,6 +69,7 @@ object Profile {
         frame.intValue = p.getInt("frame", 0)
         banner.intValue = p.getInt("banner", 0)
         showcase.value = p.getString("showcase", "") ?: ""
+        platShowcase.value = p.getString("platShowcase", "") ?: ""
         showGames.value = p.getBoolean("showGames", true)
         showTime.value = p.getBoolean("showTime", true)
         acceptNotes.value = p.getBoolean("acceptNotes", true)
@@ -113,6 +114,16 @@ object Profile {
         val s = cur.joinToString(",")
         showcase.value = s
         edit { putString("showcase", s) }
+    }
+
+    val platShowcase = mutableStateOf("")
+    fun platIds(): List<String> = platShowcase.value.split(',').filter { it.isNotBlank() }
+    fun togglePlat(gameId: String) {
+        val cur = platIds().toMutableList()
+        if (!cur.remove(gameId) && cur.size < 5) cur.add(gameId)
+        val s = cur.joinToString(",")
+        platShowcase.value = s
+        edit { putString("platShowcase", s) }
     }
 
     /** Marca un logro como desbloqueado; false si ya lo estaba. */
