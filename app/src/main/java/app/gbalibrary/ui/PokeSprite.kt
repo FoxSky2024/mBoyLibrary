@@ -50,7 +50,7 @@ fun PokeSprite(dex: Int, size: Dp, shiny: Boolean = false, dim: Boolean = false)
 @Composable
 fun EggSprite(size: Dp) {
     Image(
-        androidx.compose.ui.res.painterResource(app.gbalibrary.R.drawable.egg), null, Modifier.size(size),
+        androidx.compose.ui.res.imageResource(app.gbalibrary.R.drawable.egg), null, Modifier.size(size),
         contentScale = ContentScale.Fit, filterQuality = androidx.compose.ui.graphics.FilterQuality.None,
     )
 }
