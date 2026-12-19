@@ -1,3 +1,13 @@
+## 1.44.0
+- La app pasa a llamarse GPokeSky
+- Huevo con el sprite pixel art nuevo
+- Mapa: el juego se detecta por la cabecera de la ROM en marcha y el mapa carga al entrar
+- Aviso de logros más pequeño y discreto
+- Segunda pantalla en horizontal: se abre deslizando desde el borde derecho (sin flechita)
+- Zoom out (hasta x0.4) y fondo junto al juego: negro, color o difuminado del propio juego
+- Segunda pantalla: icono de batería, categorías en vertical a la izquierda, fuente Minecraft
+- Música: portada a la izquierda que se desvanece, barras finas, lista a la derecha (toca la portada o desliza)
+
 ## 1.43.0
 - Música: ya no se queda el título ni la imagen de la canción anterior al cambiar de tema
 - Perfil: los trofeos de juegos salen como número en la columna derecha; escaparate de hasta 5 platinos con portada de efecto platino

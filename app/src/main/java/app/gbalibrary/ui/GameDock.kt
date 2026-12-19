@@ -9,6 +9,7 @@ import android.os.BatteryManager
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -28,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MusicNote
@@ -106,7 +108,7 @@ private fun DockBody(game: Game, actions: DockActions, modifier: Modifier) {
             delay(3000)
         }
     }
-    LaunchedEffect(game.id) { app.gbalibrary.emu.RegionMapRom.prefetch(ctx, game.code) }
+    LaunchedEffect(game.id) { app.gbalibrary.emu.RegionMapRom.prefetch(ctx) }
     val live = remember(game.id) { LiveParty() }
     var liveParty by remember(game.id) { mutableStateOf<List<SaveMon>?>(null) }
     LaunchedEffect(tab, game.id) {
@@ -178,9 +180,24 @@ private fun DockBody(game: Game, actions: DockActions, modifier: Modifier) {
                 Text(game.title, color = p.text, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 if (zoneLabel != null) Text("📍 $zoneLabel", color = p.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 Text(clock, color = p.dim, fontSize = 11.sp)
-                if (battery >= 0) Text("$battery%", color = if (battery <= 15) Color(0xFFFF5252) else p.dim, fontSize = 11.sp)
+                if (battery >= 0) BatteryBadge(battery)
             }
-            Box(Modifier.weight(1f).fillMaxWidth()) {
+            Row(Modifier.weight(1f).fillMaxWidth()) {
+                // categorias en vertical, a la izquierda
+                Column(
+                    Modifier.width(58.dp).fillMaxHeight().background(p.card.copy(alpha = 0.95f)).verticalScroll(rememberScrollState()).padding(3.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    tabs.forEach { (id, label) ->
+                        val sel = id == current
+                        Box(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(if (sel) p.accent else Color.Transparent)
+                                .clickable { tab = id }.padding(vertical = 7.dp, horizontal = 2.dp),
+                            contentAlignment = Alignment.Center,
+                        ) { Text(label, color = if (sel) p.onAccent else p.dim, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
+                    }
+                }
+                Box(Modifier.weight(1f).fillMaxHeight()) {
                 val ps = pokeSave
                 when (current) {
                     T_HOME -> HomeTab(game, isPoke, liveParty ?: ps?.party, liveParty != null, ps?.gen ?: 0, actions)
@@ -194,17 +211,24 @@ private fun DockBody(game: Game, actions: DockActions, modifier: Modifier) {
                     else -> SettingsTab(actions)
                 }
             }
-            Row(Modifier.fillMaxWidth().background(p.card.copy(alpha = 0.95f)).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                tabs.forEach { (id, label) ->
-                    val sel = id == current
-                    Box(
-                        Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).background(if (sel) p.accent else Color.Transparent)
-                            .clickable { tab = id }.padding(vertical = 6.dp),
-                        contentAlignment = Alignment.Center,
-                    ) { Text(label, color = if (sel) p.onAccent else p.dim, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
-                }
             }
         }
+    }
+}
+
+/** Icono de bateria con nivel y porcentaje. */
+@Composable
+private fun BatteryBadge(level: Int) {
+    val p = LocalPalette.current
+    val col = if (level <= 15) Color(0xFFFF5252) else p.dim
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        androidx.compose.foundation.Canvas(Modifier.size(width = 18.dp, height = 9.dp)) {
+            val w = size.width - 2.5f; val h = size.height
+            drawRoundRect(col, androidx.compose.ui.geometry.Offset.Zero, androidx.compose.ui.geometry.Size(w, h), androidx.compose.ui.geometry.CornerRadius(2.5f), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.4f))
+            drawRect(col, androidx.compose.ui.geometry.Offset(w, h * 0.3f), androidx.compose.ui.geometry.Size(2.5f, h * 0.4f))
+            drawRoundRect(col, androidx.compose.ui.geometry.Offset(2.2f, 2.2f), androidx.compose.ui.geometry.Size((w - 4.4f) * level.coerceIn(0, 100) / 100f, h - 4.4f), androidx.compose.ui.geometry.CornerRadius(1f))
+        }
+        Text("$level%", color = col, fontSize = 10.sp)
     }
 }
 
@@ -523,6 +547,26 @@ private fun ZonesTab(s: PokeSave?, version: String, zoneSlug: String?, zoneLabel
     )
 }
 
+/** Barra fina (tiempo, volumen): linea de 3 dp con un punto pequeno. */
+@Composable
+private fun ThinBar(value: Float, modifier: Modifier = Modifier, onChange: (Float) -> Unit, onDone: () -> Unit = {}) {
+    val p = LocalPalette.current
+    var w by remember { mutableFloatStateOf(1f) }
+    Box(
+        modifier.height(16.dp).onSizeChanged { w = it.width.toFloat().coerceAtLeast(1f) }
+            .pointerInput(Unit) { detectTapGestures { o -> onChange((o.x / w).coerceIn(0f, 1f)); onDone() } }
+            .pointerInput(Unit) { detectHorizontalDragGestures(onDragEnd = { onDone() }, onDragCancel = { onDone() }) { c, _ -> onChange((c.position.x / w).coerceIn(0f, 1f)) } },
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(16.dp)) {
+            val cy = size.height / 2f; val v = value.coerceIn(0f, 1f)
+            drawLine(p.dim.copy(alpha = 0.35f), androidx.compose.ui.geometry.Offset(0f, cy), androidx.compose.ui.geometry.Offset(size.width, cy), strokeWidth = 2.5f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            drawLine(p.accent, androidx.compose.ui.geometry.Offset(0f, cy), androidx.compose.ui.geometry.Offset(size.width * v, cy), strokeWidth = 2.5f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            drawCircle(p.accent, 4.5f, androidx.compose.ui.geometry.Offset((size.width * v).coerceIn(4.5f, size.width - 4.5f), cy))
+        }
+    }
+}
+
 @Composable
 private fun MusicTab(actions: DockActions) {
     val p = LocalPalette.current
@@ -534,22 +578,30 @@ private fun MusicTab(actions: DockActions) {
     LaunchedEffect(Unit) { while (true) { pos = Music.positionMs(); dur = Music.durationMs(); delay(400) } }
     val art = Music.art.value
     val playing = Music.playing.value
-    val sc = SliderDefaults.colors(thumbColor = p.accent, activeTrackColor = p.accent, inactiveTrackColor = p.card)
     fun fmt(ms: Int) = "%d:%02d".format(ms / 60000, ms / 1000 % 60)
-    TwoPane(
-        left = {
-            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)).background(p.card), contentAlignment = Alignment.Center) {
-                if (art != null) Image(art, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                else androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.MusicNote, null, tint = p.accent, modifier = Modifier.size(40.dp))
+    var swipe by remember { mutableFloatStateOf(0f) }
+    Box(
+        Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)).background(p.card.copy(alpha = 0.55f))
+            .pointerInput(Unit) {
+                // deslizar a la izquierda abre la lista (a la derecha), a la derecha la cierra
+                detectHorizontalDragGestures(onDragStart = { swipe = 0f }, onDragEnd = { if (swipe < -50f) showList = true else if (swipe > 50f) showList = false }, onDragCancel = { }) { _, d -> swipe += d }
+            },
+    ) {
+        // portada a la izquierda que se desvanece hacia la derecha
+        Box(Modifier.fillMaxHeight().fillMaxWidth(0.78f).clickable { showList = !showList }) {
+            if (art != null) Image(art, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = Alignment.CenterStart)
+            else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
+                androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.MusicNote, null, tint = p.accent, modifier = Modifier.padding(start = 24.dp).size(48.dp))
             }
-        },
-        right = {
+            Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.horizontalGradient(0f to Color.Transparent, 0.35f to p.bg.copy(alpha = 0.25f), 1f to p.bg)))
+        }
+        Column(Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(0.62f).padding(horizontal = 10.dp, vertical = 6.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 MiniChip("Reproductor", !showList) { showList = false }
                 MiniChip("Lista (${Music.trackCount()})", showList) { showList = true }
                 MiniChip("Portada", false) { actions.pickSongImage() }
             }
-            Spacer(Modifier.height(3.dp))
+            Spacer(Modifier.height(4.dp))
             if (showList) {
                 val titles = remember(Music.title.value) { Music.queueTitles(300) }
                 LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(1.dp)) {
@@ -561,25 +613,27 @@ private fun MusicTab(actions: DockActions) {
                     }
                 }
             } else {
-                Text(Music.title.value.ifBlank { "Sin música" }, color = p.text, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.weight(1f))
+                Text(Music.title.value.ifBlank { "Sin música" }, color = p.text, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Dim(Music.artist.value.ifBlank { "Pulsa play para empezar" })
+                Spacer(Modifier.height(4.dp))
                 val frac = drag ?: if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else 0f
-                Slider(frac, onValueChange = { drag = it }, onValueChangeFinished = { drag?.let { Music.seekTo((it * dur).toInt()) }; drag = null }, colors = sc, modifier = Modifier.height(22.dp))
+                ThinBar(frac, Modifier.fillMaxWidth(), onChange = { drag = it }, onDone = { drag?.let { Music.seekTo((it * dur).toInt()) }; drag = null })
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Dim(fmt(pos)); Dim(fmt(dur)) }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                     androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.SkipPrevious, null, tint = p.text, modifier = Modifier.size(34.dp).clip(RoundedCornerShape(50)).clickable { Music.change(-1) }.padding(4.dp))
                     androidx.compose.material3.Icon(if (playing) androidx.compose.material.icons.Icons.Filled.Pause else androidx.compose.material.icons.Icons.Filled.PlayArrow, null, tint = p.onAccent,
-                        modifier = Modifier.size(44.dp).clip(RoundedCornerShape(50)).background(p.accent).clickable { Music.toggle(ctx) }.padding(8.dp))
+                        modifier = Modifier.size(42.dp).clip(RoundedCornerShape(50)).background(p.accent).clickable { Music.toggle(ctx) }.padding(8.dp))
                     androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.SkipNext, null, tint = p.text, modifier = Modifier.size(34.dp).clip(RoundedCornerShape(50)).clickable { Music.change(1) }.padding(4.dp))
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Dim("Vol")
-                    Slider(Settings.musicVolume.floatValue, onValueChange = { Settings.setMusicVolume(it); Music.applyVolume() }, colors = sc, modifier = Modifier.height(22.dp))
+                    ThinBar(Settings.musicVolume.floatValue, Modifier.weight(1f), onChange = { Settings.setMusicVolume(it); Music.applyVolume() })
                 }
+                Spacer(Modifier.weight(1f))
             }
-        },
-        leftWeight = 0.3f,
-    )
+        }
+    }
 }
 
 @Composable
@@ -621,14 +675,17 @@ private fun VideoTab(actions: DockActions) {
 private fun MapTab(game: Game, actions: DockActions, curSection: Int?, onOpenZone: (String) -> Unit) {
     val p = LocalPalette.current
     val ctx = LocalContext.current
-    val fromRom = app.gbalibrary.emu.RegionMapRom.supported(game.code)
-    // mapa interactivo leido de los datos del propio juego (Esmeralda, Rojo Fuego)
+    // mapa interactivo leido de los datos del propio juego (Esmeralda, Rojo Fuego); el codigo se lee de la ROM en marcha
+    var fromRom by remember(game.id) { mutableStateOf(game.title.contains("pok", ignoreCase = true)) }
     val rm by produceState<app.gbalibrary.emu.RegionMap?>(null, game.id) {
-        if (!fromRom) return@produceState
-        repeat(12) {
-            val m = withContext(Dispatchers.Default) { app.gbalibrary.emu.RegionMapRom.get(ctx.applicationContext, game.code) }
-            if (m != null) { value = m; return@produceState }
-            delay(1500)
+        while (true) {
+            val code = withContext(Dispatchers.Default) { app.gbalibrary.emu.RegionMapRom.liveCode() }
+            if (code != null) {
+                if (!app.gbalibrary.emu.RegionMapRom.supported(code)) { fromRom = false; return@produceState }
+                val m = withContext(Dispatchers.Default) { app.gbalibrary.emu.RegionMapRom.get(ctx.applicationContext, code) }
+                if (m != null) { fromRom = true; value = m; return@produceState }
+            }
+            delay(1000)
         }
     }
     val file = File(ctx.filesDir, "map_${game.id.replace('/', '_')}.png")
@@ -837,8 +894,18 @@ private fun SettingsTab(actions: DockActions) {
                                 listOf("Ajustar", "Entera", "Estirar", "Llenar").forEachIndexed { i, n -> MiniChip(n, Settings.scale.intValue == i) { Settings.setScale(i) } }
                             }
                         }
-                        Setting("Zoom del juego", "x${"%.1f".format(Settings.zoom.floatValue)}") { SliderS(Settings.zoom.floatValue, 1f..4f) { Settings.setZoom(it) } }
-                        Dim("También: pellizca la pantalla del juego; con zoom, arrástrala para moverla.")
+                        Setting("Zoom del juego", "x${"%.1f".format(Settings.zoom.floatValue)}") { SliderS(Settings.zoom.floatValue, 0.4f..4f) { Settings.setZoom(it) } }
+                        Setting("Fondo junto al juego", "") {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                listOf("Negro", "Color", "Difuminado").forEachIndexed { i, n -> MiniChip(n, Settings.bgMode.intValue == i) { Settings.setBgMode(i) } }
+                            }
+                        }
+                        if (Settings.bgMode.intValue == 1) FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            listOf(0xFF1E1233, 0xFF14141A, 0xFF0F2A12, 0xFF260B0E, 0xFF070B1F, 0xFFEEF1F5).forEach { c ->
+                                Box(Modifier.size(22.dp).clip(CircleShape).background(Color(c)).border(if (Settings.bgColor.intValue == c.toInt()) 2.dp else 0.dp, Color.White, CircleShape).clickable { Settings.setBgColor(c.toInt()) })
+                            }
+                        }
+                        Dim("Pellizca la pantalla del juego: menos de x1 la aleja (ves más fondo), más la acerca; con zoom, arrástrala para moverla.")
                         Setting("Brillo", "${(Settings.brightness.floatValue * 100).toInt()}%") { SliderS(Settings.brightness.floatValue, 0.4f..1.4f) { Settings.setBrightness(it) } }
                         Setting("Volumen", "${Settings.volume.intValue}%") { SliderS(Settings.volume.intValue.toFloat(), 0f..100f) { Settings.setVolume(it.toInt()) } }
                         Toggle("Silenciar", Settings.muted.value) { Settings.setMuted(it) }

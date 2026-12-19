@@ -37,6 +37,8 @@ fun VideoSettings() {
                 else -> "Llena toda la pantalla recortando los bordes."
             },
         )
+        Subtitle("Fondo junto al juego")
+        ChipRow(listOf("Negro", "Color", "Difuminado"), Settings.bgMode.intValue) { Settings.setBgMode(it) }
         Subtitle("Orientación del emulador")
         ChipRow(listOf("Automática", "Horizontal", "Vertical"), Settings.orientation.intValue) { Settings.setOrientation(it) }
         Hint("Vertical: la pantalla arriba y los botones abajo (cada orientación guarda su propio layout). Al rotar el juego no se reinicia.")

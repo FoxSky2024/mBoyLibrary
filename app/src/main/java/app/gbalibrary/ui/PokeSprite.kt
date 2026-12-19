@@ -46,25 +46,11 @@ fun PokeSprite(dex: Int, size: Dp, shiny: Boolean = false, dim: Boolean = false)
     }
 }
 
-/** Huevo Pokémon dibujado (crema con manchas verdes), para el equipo y las cajas. */
+/** Huevo Pokémon (sprite pixel art), para el equipo y las cajas. */
 @Composable
 fun EggSprite(size: Dp) {
-    androidx.compose.foundation.Canvas(Modifier.size(size)) {
-        val w = this.size.width; val h = this.size.height
-        val ew = w * 0.68f; val eh = h * 0.86f
-        val left = (w - ew) / 2f; val top = (h - eh) / 2f
-        val path = androidx.compose.ui.graphics.Path().apply {
-            moveTo(w / 2f, top)
-            cubicTo(left + ew * 1.02f, top + eh * 0.05f, left + ew * 1.05f, top + eh * 0.98f, w / 2f, top + eh)
-            cubicTo(left - ew * 0.05f, top + eh * 0.98f, left - ew * 0.02f, top + eh * 0.05f, w / 2f, top)
-            close()
-        }
-        drawPath(path, androidx.compose.ui.graphics.Color(0xFFF6EBC8))
-        drawPath(path, androidx.compose.ui.graphics.Color(0xFF8A7A4A), style = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.035f))
-        val spot = androidx.compose.ui.graphics.Color(0xFF6BBF59)
-        drawCircle(spot, w * 0.07f, androidx.compose.ui.geometry.Offset(w * 0.42f, h * 0.32f))
-        drawCircle(spot, w * 0.09f, androidx.compose.ui.geometry.Offset(w * 0.60f, h * 0.50f))
-        drawCircle(spot, w * 0.06f, androidx.compose.ui.geometry.Offset(w * 0.40f, h * 0.62f))
-        drawCircle(spot, w * 0.05f, androidx.compose.ui.geometry.Offset(w * 0.56f, h * 0.76f))
-    }
+    Image(
+        androidx.compose.ui.res.painterResource(app.gbalibrary.R.drawable.egg), null, Modifier.size(size),
+        contentScale = ContentScale.Fit, filterQuality = androidx.compose.ui.graphics.FilterQuality.None,
+    )
 }
