@@ -57,7 +57,7 @@ object Interp {
 
     fun parseFn(fi: FnInfo): List<Node> = cache.getOrPut(fi.file + "#" + fi.name + "#" + fi.start) {
         val text = Studio.files[fi.file] ?: return@getOrPut emptyList()
-        parse(text, fi.start, fi.end, fi.file)
+        try { parse(text, fi.start, fi.end, fi.file) } catch (e: Throwable) { emptyList() }
     }
 
     private fun isIdStart(c: Char) = c.isLetter() || c == '_'
@@ -207,7 +207,9 @@ object Interp {
     }
 
     /** Cadena Modifier.a(..).b(..) -> modificador real. */
-    private fun buildModifier(chain: String?, scope: Any?): Modifier {
+    private fun buildModifier(chain: String?, scope: Any?): Modifier = try { buildModifier0(chain, scope) } catch (e: Throwable) { Modifier }
+
+    private fun buildModifier0(chain: String?, scope: Any?): Modifier {
         var m: Modifier = Modifier
         if (chain == null) return m
         var i = chain.indexOfFirst { it == '.' }
