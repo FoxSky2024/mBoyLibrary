@@ -19,6 +19,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.graphics.TransformOrigin
+import kotlin.math.roundToInt
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,90 +48,72 @@ internal fun Chip(text: String, sel: Boolean, onClick: () -> Unit) {
     )
 }
 
-/** Una linea del codigo con valores editables = una pieza de la pantalla. */
-private class Elem(val line: Int, val tokens: List<Token>)
-
-private fun colorOf(t: Token): Color = Color((Studio.value(t).toLongOrNull(16) ?: 0xFFFFFFFF).toInt())
-private fun num(t: Token): Float = Studio.value(t).toFloatOrNull() ?: t.orig.toFloatOrNull() ?: 0f
-
 @Composable
 internal fun ScreensTab() {
-    val all = Studio.tokens.filter { it.kind != Kind.MS }
-    if (all.isEmpty()) { Text("Carga primero el zip del código en Inicio.", color = Dim, modifier = Modifier.padding(16.dp)); return }
-    val screens = remember(Studio.tokens) { all.groupBy { Studio.screenOf(it.file) }.toSortedMap() }
+    val fns = Studio.fnInfos.filter { it.composable }
+    if (fns.isEmpty()) { Text("Carga primero el zip del código en Inicio.", color = Dim, modifier = Modifier.padding(16.dp)); return }
+    val screens = remember(fns) { fns.groupBy { Studio.screenOf(it.file) }.toSortedMap() }
     var screen by remember { mutableStateOf(screens.keys.firstOrNull { it.startsWith("Segunda") } ?: screens.keys.first()) }
     if (screen !in screens) screen = screens.keys.first()
-    val ofScreen = screens[screen].orEmpty()
-    val fns = remember(screen, ofScreen) { ofScreen.groupBy { it.fn }.toList().sortedBy { it.second.first().line } }
-    var fn by remember(screen) { mutableStateOf<String?>(fns.firstOrNull()?.first) }
-    val inFn = ofScreen.filter { fn == null || it.fn == fn }
-    val elems = remember(inFn) { inFn.groupBy { it.file to it.line }.map { (k, v) -> Elem(k.second, v) }.sortedBy { it.line } }
-    var selKey by remember(screen, fn) { mutableStateOf<String?>(null) }
-    val selElem = elems.firstOrNull { e -> e.tokens.any { it.key == selKey } } ?: elems.firstOrNull()
+    val list = remember(screen, fns) { screens[screen].orEmpty().sortedWith(compareBy<FnInfo> { it.private }.thenByDescending { it.end - it.start }) }
+    var fnName by remember(screen) { mutableStateOf(list.firstOrNull()?.name ?: "") }
+    val fi = list.firstOrNull { it.name == fnName } ?: list.firstOrNull()
+    var land by remember { mutableStateOf(false) }
+    var sel by remember(screen, fnName) { mutableStateOf<Node?>(null) }
+    var showAll by remember(screen, fnName) { mutableStateOf(false) }
 
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Text("PANTALLA", color = Dim, fontSize = 10.sp, modifier = Modifier.padding(start = 12.dp, top = 4.dp))
         LazyRow(Modifier.padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(screens.keys.toList()) { n -> Chip("$n (${screens[n]!!.size})", n == screen) { screen = n } }
+            items(screens.keys.toList()) { n -> Chip(n, n == screen) { screen = n } }
         }
-        Text("FUNCIÓN", color = Dim, fontSize = 10.sp, modifier = Modifier.padding(start = 12.dp, top = 4.dp))
+        Text("FUNCIÓN (parte de la pantalla)", color = Dim, fontSize = 10.sp, modifier = Modifier.padding(start = 12.dp, top = 4.dp))
         LazyRow(Modifier.padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            item { Chip("Toda la pantalla", fn == null) { fn = null } }
-            items(fns) { (n, ts) -> Chip("$n (${ts.size})", fn == n) { fn = n } }
+            items(list) { f -> Chip(f.name, f.name == fi?.name) { fnName = f.name } }
         }
-        Text("Así queda dibujada (aproximado). Toca una pieza para editarla.", color = Dim, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
-        Preview(elems, selElem, Modifier.fillMaxWidth().height(250.dp).padding(horizontal = 10.dp)) { selKey = it.tokens.first().key }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (selElem != null) {
-                Text("Pieza seleccionada · ${selElem.tokens.first().file.substringAfterLast('/')}:${selElem.line}", color = Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                selElem.tokens.forEach { t -> TokenRow(t) }
+        Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Chip("Vertical", !land) { land = false }
+            Chip("Horizontal", land) { land = true }
+            Text("Toca una pieza para editarla", color = Dim, fontSize = 11.sp)
+        }
+        if (fi != null) Frame(fi, land, sel, Modifier.padding(horizontal = 10.dp)) { sel = it }
+        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val s = sel
+            if (s != null) {
+                val own = Studio.tokens.filter { it.file == s.file && it.start >= s.argStart && it.start < s.argEnd }
+                Text("${s.name} · ${s.file.substringAfterLast('/')}:${s.line}", color = Accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                if (own.isEmpty()) Text("Esta pieza no tiene valores propios en su llamada; toca otra o abre la lista de la función.", color = Dim, fontSize = 12.sp)
+                own.forEach { t -> TokenRow(t) }
+            }
+            if (fi != null) {
+                TextButton(onClick = { showAll = !showAll }) { Text(if (showAll) "Ocultar valores de la función" else "Ver todos los valores de la función", fontSize = 12.sp) }
+                if (showAll) Studio.tokens.filter { it.file == fi.file && it.start >= fi.start && it.start < fi.end && it.kind != Kind.MS }.take(60).forEach { t -> TokenRow(t) }
             }
         }
     }
 }
 
+/** Marco de telefono con la pantalla dibujada por el interprete, escalado para caber a lo ancho. */
 @Composable
-private fun Preview(elems: List<Elem>, sel: Elem?, modifier: Modifier, onPick: (Elem) -> Unit) {
-    // fondo: el primer color usado en un background(...) de esta funcion
-    val bgTok = elems.flatMap { it.tokens }.firstOrNull { it.kind == Kind.COLOR && it.ctx.contains("background") }
-    val bg = bgTok?.let { colorOf(it) } ?: Color(0xFF0B0914)
-    Box(modifier.clip(RoundedCornerShape(14.dp)).background(bg).border(2.dp, Dim, RoundedCornerShape(14.dp))) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            elems.take(80).forEach { e ->
-                val isSel = e === sel
-                Box(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).clickable { onPick(e) }
-                        .border(if (isSel) 2.dp else 0.dp, if (isSel) Accent else Color.Transparent, RoundedCornerShape(6.dp)).padding(3.dp),
-                ) { Piece(e) }
+private fun Frame(fi: FnInfo, land: Boolean, sel: Node?, modifier: Modifier, onSel: (Node) -> Unit) {
+    val nodes = remember(fi, Studio.tokens) { Interp.parseFn(fi) }
+    val fw = if (land) 780 else 390
+    val fh = if (land) 360 else 780
+    val dens = LocalDensity.current.density
+    Box(
+        modifier.fillMaxWidth().layout { measurable, c ->
+            val wPx = (fw * dens).roundToInt(); val hPx = (fh * dens).roundToInt()
+            val p = measurable.measure(Constraints.fixed(wPx, hPx))
+            val sc = minOf(c.maxWidth.toFloat() / wPx, 1.4f)
+            layout((wPx * sc).roundToInt(), (hPx * sc).roundToInt()) {
+                p.placeRelativeWithLayer(0, 0) { scaleX = sc; scaleY = sc; transformOrigin = TransformOrigin(0f, 0f) }
             }
-            if (elems.size > 80) Text("… y ${elems.size - 80} piezas más (elige una función)", color = Dim, fontSize = 10.sp)
-        }
-    }
-}
-
-@Composable
-private fun Piece(e: Elem) {
-    val text = e.tokens.firstOrNull { it.kind == Kind.TEXT }
-    val col = e.tokens.firstOrNull { it.kind == Kind.COLOR }
-    val size = e.tokens.firstOrNull { it.kind == Kind.SIZE }
-    val dims = e.tokens.filter { it.kind == Kind.DIM }
-    when {
-        text != null -> Text(
-            Studio.value(text), color = col?.let { colorOf(it) } ?: Color.White, fontSize = (size?.let { num(it) } ?: 13f).coerceIn(5f, 48f).sp,
-            maxLines = 2, overflow = TextOverflow.Ellipsis,
-        )
-        size != null -> Text("Aa 123", color = col?.let { colorOf(it) } ?: Color.White, fontSize = num(size).coerceIn(5f, 48f).sp)
-        col != null && dims.isNotEmpty() -> Box(
-            Modifier.width(num(dims[0]).coerceIn(4f, 300f).dp).height(num(dims.getOrElse(1) { dims[0] }).coerceIn(4f, 140f).dp)
-                .clip(RoundedCornerShape(6.dp)).background(colorOf(col)),
-        )
-        col != null -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.size(26.dp).clip(RoundedCornerShape(6.dp)).background(colorOf(col)))
-            Text(e.tokens.first().ctx, color = Dim, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        dims.isNotEmpty() -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.width(num(dims[0]).coerceIn(2f, 240f).dp).height(8.dp).clip(RoundedCornerShape(3.dp)).background(Accent.copy(alpha = 0.7f)))
-            Text(e.tokens.first().ctx, color = Dim, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }.clip(RoundedCornerShape(16.dp)).background(Color(0xFF14111F)).border(2.dp, Dim, RoundedCornerShape(16.dp)),
+    ) {
+        val ctx = Interp.Ctx(sel, onSel, emptyList(), listOf(fi.name), 0)
+        Column(Modifier.fillMaxSize()) {
+            if (nodes.isEmpty()) Text("Esta función no dibuja piezas reconocibles (usa elementos propios o dinámicos).", color = Dim, fontSize = 12.sp, modifier = Modifier.padding(16.dp))
+            nodes.forEach { Interp.Render(it, this, ctx) }
         }
     }
 }
