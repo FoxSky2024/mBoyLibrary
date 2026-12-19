@@ -166,16 +166,7 @@ fun ProfileScreen(
                             StatBox(Icons.Filled.FavoriteBorder, "${st.favorites}", "Favoritos", Modifier.weight(1f))
                         }
                     }
-                    item {
-                        Panel {
-                            Text("INSIGNIAS  ${st.badges.size}/${AllBadges.size}", color = p.dim, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                val got = st.badges.map { it.id }
-                                AllBadges.forEach { BadgePill(it, it.id in got) }
-                            }
-                            Text("Bloqueadas: " + (AllBadges.filter { b -> st.badges.none { it.id == b.id } }.joinToString(" · ") { "${it.name} (${it.desc})" }.ifEmpty { "ninguna" }), color = p.dim, fontSize = 11.sp)
-                        }
-                    }
+                    item { TrophyRoom(all, st) }
                     item {
                         Panel {
                             Text("ESCAPARATE", color = p.dim, fontSize = 11.sp, fontWeight = FontWeight.Bold)

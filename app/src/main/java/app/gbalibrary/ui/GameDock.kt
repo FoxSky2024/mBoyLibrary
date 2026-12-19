@@ -26,6 +26,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
@@ -91,6 +93,7 @@ private fun DockBody(game: Game, actions: DockActions, modifier: Modifier) {
     val p = LocalPalette.current
     val ctx = LocalContext.current
     var tab by remember { mutableIntStateOf(T_HOME) }
+    var pinnedSlug by remember { mutableStateOf<String?>(null) }
     val isPoke = game.title.contains("pok", ignoreCase = true)
 
     val pokeSave by produceState<PokeSave?>(null, game.id) {
@@ -181,8 +184,8 @@ private fun DockBody(game: Game, actions: DockActions, modifier: Modifier) {
                     T_HOME -> HomeTab(game, isPoke, liveParty ?: ps?.party, liveParty != null, ps?.gen ?: 0, actions)
                     T_DEX -> ps?.let { DexTab(it, version) }
                     T_BOX -> ps?.let { BoxTab(it) }
-                    T_ZONES -> ZonesTab(ps, version!!, zoneSlug, zoneLabel)
-                    T_MAP -> MapTab(game, actions)
+                    T_ZONES -> ZonesTab(ps, version!!, pinnedSlug ?: zoneSlug, pinnedSlug?.let { Encounters.pretty(it) } ?: zoneLabel) { pinnedSlug = null }
+                    T_MAP -> MapTab(game, actions, zone?.section) { slug -> pinnedSlug = slug; tab = T_ZONES }
                     T_MUSIC -> MusicTab(actions)
                     T_VIDEO -> VideoTab(actions)
                     T_ACH -> ps?.let { AchTab(game, it) }
@@ -460,7 +463,7 @@ private fun BoxTab(s: PokeSave) {
 private class ZRow(val head: String?, val e: Encounters.Enc?, val pct: Int)
 
 @Composable
-private fun ZonesTab(s: PokeSave?, version: String, zoneSlug: String?, zoneLabel: String?) {
+private fun ZonesTab(s: PokeSave?, version: String, zoneSlug: String?, zoneLabel: String?, onBackToMine: () -> Unit) {
     val p = LocalPalette.current
     val ctx = LocalContext.current.applicationContext
     val all = remember(version) { Encounters.areas(ctx, version) }
@@ -481,7 +484,7 @@ private fun ZonesTab(s: PokeSave?, version: String, zoneSlug: String?, zoneLabel
     }
     TwoPane(
         left = {
-            if (zoneLabel != null) Text("📍 $zoneLabel", color = p.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+            if (zoneLabel != null) Text("📍 $zoneLabel", color = p.accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 2, modifier = Modifier.clickable { onBackToMine() })
             else Dim("Zonas de ${version.replaceFirstChar { it.uppercase() }}")
             if (here != null && here.isEmpty()) Dim("Aquí no hay Pokémon salvajes.")
             if (here == null || here.size > 1) {
@@ -613,55 +616,108 @@ private fun VideoTab(actions: DockActions) {
 }
 
 @Composable
-private fun MapTab(game: Game, actions: DockActions) {
+private fun MapTab(game: Game, actions: DockActions, curSection: Int?, onOpenZone: (String) -> Unit) {
     val p = LocalPalette.current
     val ctx = LocalContext.current
-    val file = File(ctx.filesDir, "map_${game.id.replace('/', '_')}" + (if (app.gbalibrary.emu.RegionMapRom.supported(game.code)) "_rom2" else "") + ".png")
+    val fromRom = app.gbalibrary.emu.RegionMapRom.supported(game.code)
+    // mapa interactivo leido de los datos del propio juego (Esmeralda, Rojo Fuego)
+    val rm by produceState<app.gbalibrary.emu.RegionMap?>(null, game.id) {
+        if (!fromRom) return@produceState
+        repeat(12) {
+            val m = withContext(Dispatchers.Default) { app.gbalibrary.emu.RegionMapRom.get(game.code) }
+            if (m != null) { value = m; return@produceState }
+            delay(1500)
+        }
+    }
+    val file = File(ctx.filesDir, "map_${game.id.replace('/', '_')}.png")
     val img by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, DockMap.stamp.intValue) {
         value = withContext(Dispatchers.IO) { try { android.graphics.BitmapFactory.decodeFile(file.path)?.asImageBitmap() } catch (e: Throwable) { null } }
     }
     var zoom by remember { mutableFloatStateOf(1f) }
     var ox by remember { mutableFloatStateOf(0f) }
     var oy by remember { mutableFloatStateOf(0f) }
-    val fromRom = app.gbalibrary.emu.RegionMapRom.supported(game.code)
-    var romTried by remember(game.id) { mutableStateOf(false) }
-    // si el juego lo permite, el mapa se saca solo de los datos del propio juego
-    LaunchedEffect(game.id, DockMap.stamp.intValue) {
-        if (!fromRom || file.exists() || romTried) return@LaunchedEffect
-        repeat(10) {
-            val bmp = withContext(Dispatchers.Default) { app.gbalibrary.emu.RegionMapRom.build() }
-            if (bmp != null) {
-                withContext(Dispatchers.IO) { file.outputStream().use { android.graphics.Bitmap.createScaledBitmap(bmp, 768, 480, false).compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
-                DockMap.stamp.intValue++
-                return@LaunchedEffect
-            }
-            delay(1500)
-        }
-        romTried = true
-    }
+    var sel by remember { mutableStateOf<Int?>(null) }
+    var box by remember { mutableStateOf(androidx.compose.ui.unit.IntSize(1, 1)) }
+    val map = rm
+    val blink = androidx.compose.animation.core.rememberInfiniteTransition(label = "me")
+    val pulse by blink.animateFloat(0.4f, 1f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(800), androidx.compose.animation.core.RepeatMode.Reverse), label = "p")
     TwoPane(
         left = {
-            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)).background(Color.Black)
-                .pointerInput(Unit) { detectTransformGestures { _, pan, z, _ -> zoom = (zoom * z).coerceIn(1f, 6f); ox += pan.x; oy += pan.y } },
-                contentAlignment = Alignment.Center) {
-                val m = img
-                if (m != null) Image(m, null, Modifier.fillMaxSize().graphicsLayer(scaleX = zoom, scaleY = zoom, translationX = ox, translationY = oy), contentScale = ContentScale.Fit, filterQuality = androidx.compose.ui.graphics.FilterQuality.None)
-                else Text("Sin mapa guardado", color = p.dim, fontSize = 11.sp)
+            Box(
+                Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)).background(Color.Black)
+                    .onSizeChanged { box = it }
+                    .pointerInput(map) { detectTransformGestures { _, pan, z, _ -> zoom = (zoom * z).coerceIn(1f, 6f); ox += pan.x; oy += pan.y } }
+                    .pointerInput(map) {
+                        detectTapGestures { tap ->
+                            val m = map ?: return@detectTapGestures
+                            val s0 = minOf(box.width.toFloat() / m.w, box.height.toFloat() / m.h)
+                            val cx = box.width / 2f; val cy = box.height / 2f
+                            // deshace zoom/desplazamiento y el ajuste de la imagen al recuadro
+                            val lx = cx + (tap.x - cx - ox) / zoom; val ly = cy + (tap.y - cy - oy) / zoom
+                            val ix = (lx - (box.width - m.w * s0) / 2f) / s0; val iy = (ly - (box.height - m.h * s0) / 2f) / s0
+                            sel = m.sectionAt(ix, iy)
+                        }
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                if (map != null) {
+                    val bm = remember(map) { map.bmp.asImageBitmap() }
+                    Box(Modifier.fillMaxSize().graphicsLayer(scaleX = zoom, scaleY = zoom, translationX = ox, translationY = oy)) {
+                        Image(bm, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit, filterQuality = androidx.compose.ui.graphics.FilterQuality.None)
+                        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                            val s0 = minOf(size.width / map.w, size.height / map.h)
+                            val offX = (size.width - map.w * s0) / 2f; val offY = (size.height - map.h * s0) / 2f
+                            sel?.let { id -> map.cells(id).forEach { c ->
+                                drawRect(Color.White.copy(alpha = 0.30f), androidx.compose.ui.geometry.Offset(offX + c[0] * s0, offY + c[1] * s0), androidx.compose.ui.geometry.Size(8 * s0, 8 * s0))
+                                drawRect(Color.White, androidx.compose.ui.geometry.Offset(offX + c[0] * s0, offY + c[1] * s0), androidx.compose.ui.geometry.Size(8 * s0, 8 * s0), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.2f * s0))
+                            } }
+                            curSection?.let { id -> map.cells(id).forEach { c ->
+                                val cxp = offX + (c[0] + 4) * s0; val cyp = offY + (c[1] + 4) * s0
+                                drawCircle(Color(0xFFFF3B5C).copy(alpha = pulse), 7f * s0, androidx.compose.ui.geometry.Offset(cxp, cyp))
+                                drawCircle(Color.White, 7f * s0, androidx.compose.ui.geometry.Offset(cxp, cyp), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5f * s0))
+                            } }
+                        }
+                    }
+                } else if (fromRom) Text("Leyendo el mapa del juego…", color = p.dim, fontSize = 11.sp)
+                else {
+                    val m = img
+                    if (m != null) Image(m, null, Modifier.fillMaxSize().graphicsLayer(scaleX = zoom, scaleY = zoom, translationX = ox, translationY = oy), contentScale = ContentScale.Fit, filterQuality = androidx.compose.ui.graphics.FilterQuality.None)
+                    else Text("Sin mapa guardado", color = p.dim, fontSize = 11.sp)
+                }
             }
         },
         right = {
-            Text("Mapa de la región", color = p.text, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Dim(if (fromRom) "Sacado directamente de los datos del juego. Pellizca para hacer zoom." else "Abre en el juego el Mapa de la ciudad (objeto) o el mapa de Vuelo (Fly) y pulsa Guardar. Queda aquí para consultarlo con zoom sin abrirlo otra vez.")
-            Spacer(Modifier.height(6.dp))
-            if (fromRom) MiniButton("Extraer del juego") { file.delete(); romTried = false; DockMap.stamp.intValue++ }
-            else MiniButton("Guardar mapa") { actions.saveMap() }
-            Spacer(Modifier.height(4.dp))
-            MiniButton("Centrar") { zoom = 1f; ox = 0f; oy = 0f }
-            if (img != null) { Spacer(Modifier.height(4.dp)); MiniButton("Borrar") { file.delete(); DockMap.stamp.intValue++ } }
+            if (map != null) {
+                val shown = sel ?: curSection
+                val nm = shown?.let { map.nameOf(it) }
+                Text(nm?.let { prettyPlace(it) } ?: "Toca un lugar del mapa", color = p.text, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                if (shown != null && shown == curSection) Text("📍 Estás aquí", color = Color(0xFFFF6B88), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                else if (curSection != null) Dim("Estás en: " + (map.nameOf(curSection)?.let { prettyPlace(it) } ?: "—"))
+                val slug = shown?.let { Encounters.locationOf(ctx.applicationContext, it) }
+                Spacer(Modifier.height(4.dp))
+                if (slug != null) MiniButton("Pokémon de aquí") { onOpenZone(slug) }
+                else if (shown != null) Dim("Sin datos de Pokémon salvajes.")
+                Spacer(Modifier.height(4.dp))
+                if (curSection != null) MiniButton("Mi ubicación") { sel = curSection; zoom = 1f; ox = 0f; oy = 0f }
+                Spacer(Modifier.height(4.dp))
+                MiniButton("Centrar") { zoom = 1f; ox = 0f; oy = 0f }
+                Dim("Toca para saber qué lugar es. Pellizca para acercar.")
+            } else {
+                Text("Mapa de la región", color = p.text, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Dim(if (fromRom) "Leyendo los datos del juego…" else "Abre en el juego el Mapa de la ciudad (objeto) o el mapa de Vuelo (Fly) y pulsa Guardar. Queda aquí para consultarlo con zoom sin abrirlo otra vez.")
+                Spacer(Modifier.height(6.dp))
+                if (!fromRom) MiniButton("Guardar mapa") { actions.saveMap() }
+                Spacer(Modifier.height(4.dp))
+                MiniButton("Centrar") { zoom = 1f; ox = 0f; oy = 0f }
+                if (img != null) { Spacer(Modifier.height(4.dp)); MiniButton("Borrar") { file.delete(); DockMap.stamp.intValue++ } }
+            }
         },
-        leftWeight = 0.6f,
+        leftWeight = 0.62f,
     )
 }
+
+/** "LITTLEROOT TOWN" -> "Littleroot Town". */
+private fun prettyPlace(s: String): String = s.lowercase().split(' ').joinToString(" ") { w -> w.replaceFirstChar { it.uppercase() } }
 
 private fun <T> androidx.compose.foundation.lazy.LazyListScope.items2(list: List<T>, row: @Composable (T) -> Unit) {
     items(list.size) { i -> row(list[i]) }

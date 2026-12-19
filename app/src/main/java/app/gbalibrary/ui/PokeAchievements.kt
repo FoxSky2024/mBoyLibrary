@@ -94,16 +94,19 @@ object PokeAchievements {
         val dir = DataDir.saves(ctx)
         for (g in games) {
             val f = File(dir, "${g.id}.sav")
-            if (!f.exists() || f.length() < 0x8000L) continue
-            val s = PokeSaves.read(f) ?: continue
-            var lastIcon: androidx.compose.ui.graphics.vector.ImageVector? = null
-            for (a in earned(s)) {
-                lastIcon = a.icon
-                if (Profile.unlockPoke("${g.id}|${a.key}") && toasts.size < 3) toasts.add(AchToast(a.name, "${g.title}: ${a.desc}", a.icon, false))
+            val isPoke = Encounters.versionOf(g) != null
+            val sav = if (f.exists() && f.length() >= 0x8000L) try { PokeSaves.read(f) } catch (e: Exception) { null } else null
+            val list = GameAchs.all(ctx, g, sav)
+            var last: GAch? = null
+            for (a in list) {
+                if (!a.ok) continue
+                last = a
+                if (Profile.unlockPoke("${g.id}|${a.key}") && toasts.size < 3) toasts.add(AchToast(a.name, "${g.title}: ${a.desc}", a.icon, false, a.rarity))
             }
-            val ds = defs(s.gen)
-            if (ds.isNotEmpty() && ds.all { Profile.pokeUnlocked.containsKey("${g.id}|${it.key}") } && Profile.markComplete(g.id)) {
-                toasts.add(AchToast("100% completado", "${g.title}: todos los logros conseguidos", lastIcon ?: ds.first().icon, true))
+            // platino del juego: todos sus logros; en los Pokemon hace falta poder leer el guardado
+            val ready = !isPoke || sav != null
+            if (ready && list.isNotEmpty() && list.all { it.ok } && Profile.markComplete(g.id)) {
+                toasts.add(AchToast("Platino: ${g.title}", "Todos los logros del juego conseguidos", Icons.Filled.EmojiEvents, true, Rarity.PLATINO))
             }
         }
         return toasts

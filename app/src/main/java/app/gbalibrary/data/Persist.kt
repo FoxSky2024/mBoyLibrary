@@ -76,6 +76,8 @@ object Persist {
             prefs.put(name, o)
         }
         val root = JSONObject().put("version", 1).put("prefs", prefs)
+        // copia propia de cada usuario (Users/<nombre>/ajustes.json) y lista de usuarios (Users/users.json)
+        try { saveUser(ctx, Users.activeId.value); Users.writeIndex(ctx) } catch (e: Exception) { Log.w(TAG, "No se pudo guardar el usuario", e) }
         val f = DataDir.configJson(ctx)
         f.parentFile?.mkdirs()
         val tmp = File(f.path + ".tmp")
@@ -92,7 +94,10 @@ object Persist {
 
     // ---- Ajustes por usuario (GBALibrary/Users/<nombre>/ajustes.json) ----
 
-    private val USER_FILES = listOf("settings", "pawb")
+    private val USER_FILES = listOf("settings", "pawb", "profile")
+
+    /** Nombre real del archivo de preferencias de un apartado de usuario (el perfil de cada usuario tiene el suyo). */
+    private fun prefName(logical: String, id: String) = if (logical == "profile" && id != Users.MAIN) "profile_$id" else logical
 
     /** Guarda los ajustes, el fondo de la segunda pantalla y el banner del usuario [id] en su carpeta. */
     @Synchronized
@@ -102,7 +107,7 @@ object Persist {
             val prefs = JSONObject()
             for (name in USER_FILES) {
                 val o = JSONObject()
-                for ((k, v) in ctx.getSharedPreferences(name, Context.MODE_PRIVATE).all) {
+                for ((k, v) in ctx.getSharedPreferences(prefName(name, id), Context.MODE_PRIVATE).all) {
                     if (k.startsWith("__") || k in SKIP_KEYS || v == null) continue
                     val e = JSONObject()
                     when (v) {
@@ -126,13 +131,15 @@ object Persist {
 
     /** Aplica los ajustes del usuario [id]; si aun no tiene, parte de valores de fabrica. */
     @Synchronized
-    fun loadUser(ctx: Context, id: String) {
+    fun loadUser(ctx: Context, id: String, everything: Boolean = false) {
         try {
             val dir = Users.configDir(DataDir.root(ctx), id)
             val f = File(dir, "ajustes.json")
             val prefs = if (f.exists()) JSONObject(f.readText()).optJSONObject("prefs") else null
             for (name in USER_FILES) {
-                val sp = ctx.getSharedPreferences(name, Context.MODE_PRIVATE)
+                val sp = ctx.getSharedPreferences(prefName(name, id), Context.MODE_PRIVATE)
+                // el perfil (logros, nivel, banner) de cada usuario ya vive en sus propias preferencias: solo se repone si esta vacio
+                if (name == "profile" && !everything && sp.all.isNotEmpty()) continue
                 val ed = sp.edit()
                 for (k in sp.all.keys) if (!k.startsWith("__") && k !in SKIP_KEYS) ed.remove(k)
                 val o = prefs?.optJSONObject(name)
@@ -167,7 +174,7 @@ object Persist {
         val rootPath = DataDir.root(ctx).path
         if (sp.getString(KEY_ROOT, null) == rootPath) return false
         val cfg = DataDir.configJson(ctx)
-        val restored = cfg.exists() && applyConfigText(ctx, cfg.readText())
+        val restored = (cfg.exists() && applyConfigText(ctx, cfg.readText())) or Users.restoreIndex(ctx)
         sp.edit().putString(KEY_ROOT, rootPath).apply()
         if (restored) Log.i(TAG, "Ajustes restaurados desde ${cfg.path}")
         return restored
