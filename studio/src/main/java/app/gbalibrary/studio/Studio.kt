@@ -23,7 +23,7 @@ import java.util.zip.ZipOutputStream
 enum class Kind(val label: String) { COLOR("Colores"), SIZE("Letra (sp)"), DIM("Medidas (dp)"), MS("Animaciones"), TEXT("Textos") }
 
 /** Un valor editable encontrado en el codigo: su posicion exacta en el archivo original. */
-class Token(val key: String, val kind: Kind, val file: String, val line: Int, val start: Int, val end: Int, val orig: String, val ctx: String)
+class Token(val key: String, val kind: Kind, val file: String, val line: Int, val start: Int, val end: Int, val orig: String, val ctx: String, val fn: String = "")
 
 class LItem(val id: Long, label: String, x: Float, y: Float, w: Float, h: Float, val land: Boolean) {
     var label by mutableStateOf(label)
@@ -57,6 +57,29 @@ object Studio {
         Kind.MS to Regex("(?:tween\\(\\s*(?:durationMillis\\s*=\\s*)?|durationMillis\\s*=\\s*)(\\d+)"),
         Kind.TEXT to Regex("\\b(?:Text|MiniChip|AppButton|AppChip|Subtitle|Dim)\\(\\s*\"([^\"\\\\\\x24\\n]{2,80})\""),
     )
+
+    private val fnRx = Regex("^(?:(?:private|internal|public|inline)\\s+)*(?:@\\w+\\s+)*fun\\s+(?:<[^>]*>\\s*)?(?:[\\w.<>]+\\.)?(\\w+)\\s*\\(")
+
+    private val names = mapOf(
+        "GameDock" to "Segunda pantalla (dock del juego)", "Audio" to "Música: reproductor y lista", "MusicScreen" to "Música: pantalla principal",
+        "Achievements" to "Logros: aviso y lista", "Trophies" to "Trofeos y platinos", "PokeAchievements" to "Logros de Pokémon",
+        "ProfileScreen" to "Perfil", "ProfileStats" to "Perfil: estadísticas", "ProfileLinks" to "Perfil: enlaces", "ProfileMock" to "Perfil: vista previa",
+        "LibraryScreen" to "Biblioteca", "LibraryViewModel" to "Biblioteca: datos", "GameDetail" to "Ficha del juego", "GameMenu" to "Menú dentro del juego",
+        "SettingsScreen" to "Ajustes", "SettingsParts" to "Ajustes: piezas", "ShopScreen" to "Tienda", "ShopCatalog" to "Tienda: catálogo", "ShopVisuals" to "Tienda: visuales",
+        "ShelfView" to "Escaparate", "ShelfInspect" to "Escaparate: inspección", "ShelfPanel" to "Escaparate: panel", "ShelfSettings" to "Escaparate: ajustes",
+        "Cart3D" to "Cartucho 3D", "Case3D" to "Caja 3D", "BoxArt3D" to "Portada 3D", "Cover3D" to "Portada 3D", "ControlsCanvas" to "Controles táctiles",
+        "ControlLayout" to "Controles: disposición", "Gamepad" to "Mando", "PadSettingsUi" to "Mando: ajustes", "NewsScreen" to "Noticias", "Gallery" to "Galería de capturas",
+        "BootScreen" to "Arranque", "LoadingScreen" to "Pantalla de carga", "EntrySplash" to "Entrada", "HomeBanners" to "Inicio: banners", "UserPicker" to "Usuarios",
+        "StatHex" to "Hexágono de estadísticas", "PokeDetail" to "Pokémon: detalle", "PokePanel" to "Pokémon: panel", "PokeEncounters" to "Pokémon: zonas", "PokeSprite" to "Pokémon: sprites",
+        "Theme" to "Tema y colores", "Design" to "Diseño base", "Panels" to "Paneles", "DockTheme" to "Segunda pantalla: tema", "Vinyl" to "Disco de música", "Keychain" to "Llaveros",
+        "Stickers" to "Stickers", "Trailer" to "Tráiler", "Pip" to "Video flotante", "Season" to "Temporada", "DevScreen" to "Desarrollo", "UiEditor" to "Editor de interfaz",
+        "PerfUi" to "Rendimiento", "StatusIndicators" to "Indicadores", "MenuNav" to "Menú principal", "VitrinaFx" to "Vitrina: efectos", "MainActivity" to "Actividad principal", "EmulatorActivity" to "Emulador",
+    )
+
+    fun screenOf(file: String): String {
+        val base = file.substringAfterLast('/').removeSuffix(".kt")
+        return names[base] ?: base.replace(Regex("([a-z])([A-Z])"), "$1 $2")
+    }
 
     private val textExt = setOf("kt", "kts", "xml", "md", "json", "txt", "gradle", "properties", "yml", "yaml")
 
@@ -131,16 +154,18 @@ object Studio {
             var lineNo = 1
             var lineStart = 0
             var idx = 0
+            var curFn = "(general)"
             while (idx <= text.length) {
                 val nl = text.indexOf('\n', idx).let { if (it < 0) text.length else it }
                 val line = text.substring(lineStart, nl)
                 val tr = line.trim()
+                if (line.length - line.trimStart().length <= 4) fnRx.find(tr)?.let { curFn = it.groupValues[1] }
                 if (!(tr.startsWith("//") || tr.startsWith("*") || tr.startsWith("/*") || tr.startsWith("import "))) {
                     for ((kind, re) in rx) {
                         for (m in re.findAll(line)) {
                             val g = m.groups[1] ?: continue
                             val s = lineStart + g.range.first
-                            out.add(Token("$rel#$s", kind, rel, lineNo, s, lineStart + g.range.last + 1, g.value, tr.take(110)))
+                            out.add(Token("$rel#$s", kind, rel, lineNo, s, lineStart + g.range.last + 1, g.value, tr.take(110), curFn))
                         }
                     }
                 }

@@ -72,10 +72,10 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
 
-private val Bg = Color(0xFF14111F)
-private val Panel = Color(0xFF211B33)
-private val Accent = Color(0xFFB794F6)
-private val Dim = Color(0xFF9A93B5)
+internal val Bg = Color(0xFF14111F)
+internal val Panel = Color(0xFF211B33)
+internal val Accent = Color(0xFFB794F6)
+internal val Dim = Color(0xFF9A93B5)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -99,7 +99,7 @@ class MainActivity : ComponentActivity() {
 private fun StudioApp() {
     val ctx = LocalContext.current
     var tab by remember { mutableIntStateOf(0) }
-    val tabs = listOf("Inicio", "Colores", "Letra y medidas", "Animaciones", "Textos", "Maqueta", "Orden y notas", "Copias")
+    val tabs = listOf("Inicio", "Pantallas", "Animaciones", "Maqueta", "Orden y notas", "Copias")
 
     // autoguardado en cada cambio y copia de seguridad cada N minutos
     LaunchedEffect(Unit) { while (true) { delay(1200); Studio.tickAutosave(ctx) } }
@@ -112,12 +112,10 @@ private fun StudioApp() {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (tab) {
                 0 -> HomeTab()
-                1 -> TokenList(setOf(Kind.COLOR))
-                2 -> TokenList(setOf(Kind.SIZE, Kind.DIM))
-                3 -> TimelineTab()
-                4 -> TokenList(setOf(Kind.TEXT))
-                5 -> MockupTab()
-                6 -> OrderTab()
+                1 -> ScreensTab()
+                2 -> TimelineTab()
+                3 -> MockupTab()
+                4 -> OrderTab()
                 else -> BackupsTab()
             }
         }
@@ -125,10 +123,10 @@ private fun StudioApp() {
     }
 }
 
-private fun fmtTime(ms: Long) = if (ms == 0L) "—" else SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(ms))
+internal fun fmtTime(ms: Long) = if (ms == 0L) "—" else SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(ms))
 
 @Composable
-private fun Card(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+internal fun Card(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Column(modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { content() }
 }
 
@@ -150,7 +148,7 @@ private fun HomeTab() {
         }
         Card {
             Text("2. Editar", color = Color.White, fontWeight = FontWeight.Bold)
-            Text("Usa las pestañas de arriba. Cada cambio se guarda solo al instante y cada ${Studio.backupMin} min se crea una copia de seguridad (pestaña Copias).", color = Dim, fontSize = 12.sp)
+            Text("Abre «Pantallas»: eliges una pantalla y una de sus funciones, ves cómo queda dibujada y tocas cada pieza para cambiarla. Cada cambio se guarda solo al instante y cada ${Studio.backupMin} min se crea una copia de seguridad (pestaña Copias).", color = Dim, fontSize = 12.sp)
             Text("Cambios hechos: ${Studio.changedTokens().size} · último guardado ${fmtTime(Studio.lastSave)} · última copia ${fmtTime(Studio.lastBackup)}", color = Accent, fontSize = 12.sp)
         }
         Card {
@@ -190,13 +188,13 @@ private fun TokenList(kinds: Set<Kind>) {
 }
 
 @Composable
-private fun Where(t: Token) {
+internal fun Where(t: Token) {
     Text(t.file.substringAfterLast('/') + ":" + t.line, color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
     Text(t.ctx, color = Dim, fontSize = 10.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
 }
 
 @Composable
-private fun TokenRow(t: Token) {
+internal fun TokenRow(t: Token) {
     val v = Studio.value(t)
     Card {
         Where(t)
@@ -266,7 +264,9 @@ private fun ColorEditor(t: Token, hex: String) {
 private fun TimelineTab() {
     val clips = remember(Studio.tokens) { Studio.tokens.filter { it.kind == Kind.MS } }
     var q by remember { mutableStateOf("") }
-    val shown = clips.filter { q.isBlank() || it.file.contains(q, true) || it.ctx.contains(q, true) }.take(60)
+    var scr by remember { mutableStateOf<String?>(null) }
+    val screens = remember(clips) { clips.map { Studio.screenOf(it.file) }.distinct().sorted() }
+    val shown = clips.filter { (scr == null || Studio.screenOf(it.file) == scr) && (q.isBlank() || it.file.contains(q, true) || it.ctx.contains(q, true)) }.take(60)
     val maxMs = remember(clips, Studio.edits.size) { maxOf(1000f, (clips.maxOfOrNull { (Studio.value(it).toFloatOrNull() ?: 0f) } ?: 0f) * 1.15f) }
     val play = remember { Animatable(0f) }
     var playing by remember { mutableStateOf(false) }
@@ -281,6 +281,10 @@ private fun TimelineTab() {
                 }
             }) { Text(if (playing) "Reproduciendo…" else "▶ Reproducir") }
             OutlinedTextField(q, { q = it }, Modifier.weight(1f), singleLine = true, label = { Text("Buscar", fontSize = 11.sp) })
+        }
+        androidx.compose.foundation.lazy.LazyRow(Modifier.padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            item { Chip("Todas", scr == null) { scr = null } }
+            items(screens) { n -> Chip(n, scr == n) { scr = n } }
         }
         Text("Arrastra el borde derecho de cada clip para cambiar su duración (${clips.size} animaciones). Escala: 0 – ${maxMs.toInt()} ms", color = Dim, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 12.dp))
         if (clips.isEmpty()) Text("Carga primero el zip del código en Inicio.", color = Dim, modifier = Modifier.padding(16.dp))
