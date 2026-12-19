@@ -32,6 +32,8 @@ object Settings {
     val filter = mutableIntStateOf(0) // 0 pixel perfect, 1 suave, 2 CRT
     val brightness = mutableFloatStateOf(1f)
     val scale = mutableIntStateOf(0)
+    val bgMode = mutableIntStateOf(2)
+    val bgColor = mutableIntStateOf(0xFF1E1233.toInt())
     val showFps = mutableStateOf(false)
 
     // Audio
@@ -53,7 +55,7 @@ object Settings {
     val bgMode = mutableIntStateOf(0) // 0 por defecto, 1 imagen, 2 color
     val bgColor = mutableIntStateOf(0xFF1B2838.toInt())
     val bgStamp = mutableIntStateOf(0)
-    val appName = mutableStateOf("mBoyLibrary")
+    val appName = mutableStateOf("GPokeSky")
     val profileName = mutableStateOf("Jugador")
     val avatarStamp = mutableIntStateOf(0)
 
@@ -152,6 +154,8 @@ object Settings {
         dockTabs.intValue = p.getInt("dockTabs4", 511)
         brightness.floatValue = p.getFloat("brightness", 1f)
         scale.intValue = p.getInt("scale", 0)
+        bgMode.intValue = p.getInt("bgMode", 2)
+        bgColor.intValue = p.getInt("bgColor", 0xFF1E1233.toInt())
         showFps.value = p.getBoolean("showFps", false)
         volume.intValue = p.getInt("volume", 100)
         muted.value = p.getBoolean("muted", false)
@@ -166,7 +170,7 @@ object Settings {
         bgMode.intValue = p.getInt("bgMode", 0)
         bgColor.intValue = p.getInt("bgColor", 0xFF1B2838.toInt())
         bgStamp.intValue = p.getInt("bgStamp", 0)
-        appName.value = p.getString("appName", "mBoyLibrary") ?: "mBoyLibrary"
+        appName.value = (p.getString("appName", "GPokeSky") ?: "GPokeSky").let { if (it == "mBoyLibrary") "GPokeSky" else it }
         profileName.value = if (Users.isMain()) (p.getString("profileName", "Jugador") ?: "Jugador") else Users.active().name
         avatarStamp.intValue = p.getInt("avatarStamp", 0)
         musicUri.value = p.getString("musicUri", "") ?: ""
@@ -214,7 +218,7 @@ object Settings {
     }
 
     fun setZoom(v: Float) {
-        val c = v.coerceIn(1f, 4f); zoom.floatValue = c; edit { putFloat("zoom", c) }
+        val c = v.coerceIn(0.4f, 4f); zoom.floatValue = c; edit { putFloat("zoom", c) }
         if (c <= 1.001f) { zoomPanX.floatValue = 0f; zoomPanY.floatValue = 0f }
     }
     fun setDockPreset(v: Int) { dockPreset.intValue = v; edit { putInt("dockPreset", v) } }
@@ -233,6 +237,8 @@ object Settings {
     fun setAutoSave(v: Boolean) { autoSave.value = v; edit { putBoolean("autoSave", v) } }
     fun setFilter(v: Int) { filter.intValue = v; edit { putInt("filter", v) } }
     fun setBrightness(v: Float) { brightness.floatValue = v; edit { putFloat("brightness", v) } }
+    fun setBgMode(v: Int) { bgMode.intValue = v; edit { putInt("bgMode", v) } }
+    fun setBgColor(v: Int) { bgColor.intValue = v; edit { putInt("bgColor", v) } }
     fun setScale(v: Int) { scale.intValue = v; edit { putInt("scale", v) } }
     fun setShowFps(v: Boolean) { showFps.value = v; edit { putBoolean("showFps", v) } }
     fun setVolume(v: Int) { volume.intValue = v; edit { putInt("volume", v) } }

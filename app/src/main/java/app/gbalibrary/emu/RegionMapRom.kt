@@ -39,6 +39,9 @@ object RegionMapRom {
     private const val ROM = 0x08000000
     private val cache = HashMap<String, RegionMap>()
 
+    /** Codigo del juego que esta corriendo, leido de la cabecera de la ROM (la biblioteca puede no tenerlo). */
+    fun liveCode(): String? = try { Mgba.readMem(ROM + 0xAC, 4)?.let { String(it, Charsets.US_ASCII) }?.takeIf { it.length == 4 && it[0].code in 32..126 } } catch (e: Throwable) { null }
+
     fun supported(code: String) = code == "BPEE" || code == "BPRE"
 
     private fun read(off: Int, len: Int): ByteArray? {
@@ -135,10 +138,17 @@ object RegionMapRom {
     }
 
     /** Al entrar a un juego con datos: los prepara en segundo plano (si ya estan guardados solo los sube a memoria). */
-    fun prefetch(ctx: android.content.Context, code: String) {
-        if (!supported(code) || cache.containsKey(code)) return
+    fun prefetch(ctx: android.content.Context) {
         val app = ctx.applicationContext
-        Thread { repeat(20) { if (get(app, code) != null) return@Thread; try { Thread.sleep(1500) } catch (e: Exception) { return@Thread } } }.start()
+        Thread {
+            repeat(40) {
+                val c = liveCode()
+                if (c != null) {
+                    if (!supported(c) || get(app, c) != null) return@Thread
+                }
+                try { Thread.sleep(1500) } catch (e: Exception) { return@Thread }
+            }
+        }.start()
     }
 
     private const val PACK_VERSION = 1

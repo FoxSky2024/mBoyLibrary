@@ -27,6 +27,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -685,6 +687,8 @@ class EmulatorActivity : ComponentActivity() {
                     v.scaleMode = Settings.scale.intValue
                     v.brightness = Settings.brightness.floatValue
                     v.zoom = Settings.zoom.floatValue
+                    v.bgMode = Settings.bgMode.intValue
+                    v.bgColor = Settings.bgColor.intValue
                     v.panX = Settings.zoomPanX.floatValue
                     v.panY = Settings.zoomPanY.floatValue
                     v.blur = if (app.gbalibrary.ui.DiscNav.open.value) 1f else 0f
@@ -724,16 +728,23 @@ class EmulatorActivity : ComponentActivity() {
                 var open by remember { mutableStateOf(false) }
                 val sideW = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp * 0.5f).dp
                 val shift by androidx.compose.animation.core.animateDpAsState(if (open) 0.dp else sideW, label = "side")
-                // la asa y el panel se mueven juntos; el panel solo existe mientras se ve
-                Row(Modifier.align(Alignment.CenterEnd).fillMaxHeight().offset(x = shift), verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        Modifier.width(26.dp).height(72.dp).clip(RoundedCornerShape(topStart = 12.dp, bottomStart = 12.dp))
-                            .background(Color(0xCC2A1B4D)).clickable { open = !open },
-                        contentAlignment = Alignment.Center,
-                    ) { Text(if (open) "▶" else "◀", color = Color.White, fontSize = 14.sp) }
-                    if (open || shift < sideW) app.gbalibrary.ui.GameDock(game, dockActions, Modifier.width(sideW).fillMaxHeight())
+                // se abre deslizando desde el borde derecho hacia la izquierda y se cierra deslizando hacia la derecha o tocando fuera
+                if (open) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { open = false } })
+                Row(Modifier.align(Alignment.CenterEnd).fillMaxHeight().offset(x = shift)) {
+                    if (open || shift < sideW) Box(
+                        Modifier.width(sideW).fillMaxHeight().pointerInput(Unit) {
+                            var acc = 0f
+                            detectHorizontalDragGestures(onDragStart = { acc = 0f }, onDragEnd = { if (acc > 60f) open = false }, onDragCancel = { }) { _, d -> acc += d }
+                        },
+                    ) { app.gbalibrary.ui.GameDock(game, dockActions, Modifier.fillMaxSize()) }
                     else Box(Modifier.width(sideW))
                 }
+                if (!open) Box(
+                    Modifier.align(Alignment.CenterEnd).width(28.dp).fillMaxHeight(0.7f).pointerInput(Unit) {
+                        var acc = 0f
+                        detectHorizontalDragGestures(onDragStart = { acc = 0f }, onDragEnd = { if (acc < -40f) open = true }, onDragCancel = { }) { _, d -> acc += d }
+                    },
+                )
             }
             if (Settings.musicInGame.value && !editing.value && !dockOn && !dockSide) app.gbalibrary.ui.VinylOverlay(Modifier.fillMaxSize())
             if (Settings.showFps.value) {

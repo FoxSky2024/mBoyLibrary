@@ -100,7 +100,7 @@ fun AchievementToastHost() {
             AchSound.play(cur.rarity >= TRarity.LEGENDARIO)
             visible = true
             shine.snapTo(0f); life.snapTo(1f)
-            val show = if (cur.platinum) 5500 else 3800
+            val show = if (cur.platinum) 4000 else 2800
             kotlinx.coroutines.coroutineScope {
                 launch { shine.animateTo(1f, androidx.compose.animation.core.tween(1200, delayMillis = 450)) }
                 launch { life.animateTo(0f, androidx.compose.animation.core.tween(show, easing = androidx.compose.animation.core.LinearEasing)) }
@@ -111,7 +111,7 @@ fun AchievementToastHost() {
             if (Achievements.queue.isNotEmpty()) Achievements.queue.removeAt(0)
         }
     }
-    Box(Modifier.fillMaxSize().safeNoCutout().padding(top = 10.dp, start = 12.dp, end = 12.dp), contentAlignment = Alignment.TopCenter) {
+    Box(Modifier.fillMaxSize().safeNoCutout().padding(top = 6.dp, start = 12.dp, end = 12.dp), contentAlignment = Alignment.TopCenter) {
         AnimatedVisibility(
             visible = visible && cur != null,
             enter = androidx.compose.animation.slideInVertically(androidx.compose.animation.core.spring(dampingRatio = 0.62f, stiffness = 260f)) { -it } + fadeIn(),
@@ -119,14 +119,14 @@ fun AchievementToastHost() {
         ) {
             if (cur != null) {
                 val c = cur.rarity.color
-                val shape = RoundedCornerShape(16.dp)
+                val shape = RoundedCornerShape(12.dp)
                 val inf = androidx.compose.animation.core.rememberInfiniteTransition(label = "ach")
                 val glow by inf.animateFloat(0.3f, 1f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1000), androidx.compose.animation.core.RepeatMode.Reverse), label = "glow")
                 val spin by inf.animateFloat(0f, 360f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(6000, easing = androidx.compose.animation.core.LinearEasing)), label = "spin")
                 val pop = remember { androidx.compose.animation.core.Animatable(0.3f) }
                 LaunchedEffect(cur) { pop.snapTo(0.3f); pop.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.35f, stiffness = 300f)) }
                 Column(
-                    Modifier.widthIn(min = 250.dp, max = 330.dp).clip(shape)
+                    Modifier.widthIn(max = 230.dp).graphicsLayer { alpha = 0.92f }.clip(shape)
                         .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xF4161B26), Color(0xF4222A3A), c.copy(alpha = 0.30f).compositeOver(Color(0xF4161B26)))))
                         .border(1.5.dp, c.copy(alpha = 0.55f + 0.4f * glow), shape)
                         .drawWithContent {
@@ -147,13 +147,13 @@ fun AchievementToastHost() {
                             drawRect(c.copy(alpha = 0.9f), topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - 3f), size = androidx.compose.ui.geometry.Size(size.width * life.value, 3f))
                         },
                 ) {
-                    Row(Modifier.padding(start = 12.dp, top = 10.dp, end = 14.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Medal(cur.rarity, cur.icon, true, 52.dp, Modifier.graphicsLayer { scaleX = pop.value; scaleY = pop.value; rotationZ = (1f - pop.value) * -30f })
+                    Row(Modifier.padding(start = 8.dp, top = 6.dp, end = 10.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Medal(cur.rarity, cur.icon, true, 34.dp, Modifier.graphicsLayer { scaleX = pop.value; scaleY = pop.value; rotationZ = (1f - pop.value) * -30f })
                         Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text((if (cur.platinum) "PLATINO" else "LOGRO") + "  ·  " + cur.rarity.label.uppercase(), color = c, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-                            Text(cur.title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Black, maxLines = 1, fontFamily = AppFonts.Display)
-                            Text(cur.desc, color = Color(0xFFB4C0CE), fontSize = 11.sp, maxLines = 2, lineHeight = 13.sp)
-                            PawAmount("+${cur.rarity.paw}", fontSize = 11.sp, iconSize = 12.dp)
+                            Text((if (cur.platinum) "PLATINO" else "LOGRO") + "  ·  " + cur.rarity.label.uppercase(), color = c, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp, maxLines = 1)
+                            Text(cur.title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Black, maxLines = 1, fontFamily = AppFonts.Display)
+                            Text(cur.desc, color = Color(0xFFB4C0CE), fontSize = 9.sp, maxLines = 1, lineHeight = 11.sp, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            PawAmount("+${cur.rarity.paw}", fontSize = 9.sp, iconSize = 10.dp)
                         }
                     }
                 }

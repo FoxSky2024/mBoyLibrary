@@ -174,6 +174,9 @@ class GbaGlView(context: Context) : GLSurfaceView(context) {
     @Volatile var blur = 0f
     /** Zoom del juego (1 = completo): recorta la imagen alrededor del centro; [panX]/[panY] (-1..1) la desplazan. */
     @Volatile var zoom = 1f
+    /** Fondo detras del juego: 0 negro, 1 color, 2 difuminado del propio juego. */
+    @Volatile var bgMode = 2
+    @Volatile var bgColor = 0xFF000000.toInt()
     @Volatile var panX = 0f
     @Volatile var panY = 0f
 
@@ -289,7 +292,10 @@ class GbaGlView(context: Context) : GLSurfaceView(context) {
 
         override fun onDrawFrame(gl: GL10?) {
             GLES20.glViewport(0, 0, surfaceW, surfaceH)
-            GLES20.glClearColor(0f, 0f, 0f, 1f)
+            if (bgMode == 1) {
+                val c = bgColor
+                GLES20.glClearColor(((c shr 16) and 255) / 255f, ((c shr 8) and 255) / 255f, (c and 255) / 255f, 1f)
+            } else GLES20.glClearColor(0f, 0f, 0f, 1f)
             GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
 
             GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
@@ -349,6 +355,9 @@ class GbaGlView(context: Context) : GLSurfaceView(context) {
                     dw = lw * s; dh = h * s
                 }
             }
+            val zo = zoom.coerceIn(0.3f, 1f)
+            if (zo < 1f && scaleMode != VideoScale.STRETCH) { dw *= zo; dh *= zo } // zoom out: la imagen se encoge y se ve mas fondo
+            else if (zo < 1f) { dw *= zo; dh *= zo }
             val x = ((sw - dw) / 2f).toInt()
             val y = ((sh - dh) / 2f).toInt()
             GLES20.glViewport(x, y, dw.toInt(), dh.toInt())
@@ -380,6 +389,16 @@ class GbaGlView(context: Context) : GLSurfaceView(context) {
             quad.position(2)
             GLES20.glVertexAttribPointer(aUv, 2, GLES20.GL_FLOAT, false, 16, quad)
             GLES20.glEnableVertexAttribArray(aUv)
+            if (bgMode == 2 && (dw < sw - 1f || dh < sh - 1f)) {
+                // franjas: el propio juego, estirado, desenfocado y oscurecido
+                GLES20.glViewport(0, 0, surfaceW, surfaceH)
+                GLES20.glUniform1f(uBlur, 3f)
+                GLES20.glUniform1f(uBright, brightness * 0.5f)
+                GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
+                GLES20.glViewport(x, y, dw.toInt(), dh.toInt())
+                GLES20.glUniform1f(uBlur, blur)
+                GLES20.glUniform1f(uBright, brightness)
+            }
             GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
             GLES20.glDisableVertexAttribArray(aPos)
             GLES20.glDisableVertexAttribArray(aUv)
