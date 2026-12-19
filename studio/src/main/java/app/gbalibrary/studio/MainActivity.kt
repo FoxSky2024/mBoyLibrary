@@ -81,6 +81,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Studio.load(this)
+        Live.load(this)
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(primary = Accent, background = Bg, surface = Panel)) {
                 Surface(Modifier.fillMaxSize(), color = Bg) { StudioApp() }
@@ -92,6 +93,7 @@ class MainActivity : ComponentActivity() {
         super.onPause()
         Studio.saveState(this)
         Studio.backup(this)
+        Live.save(this)
     }
 }
 
@@ -99,7 +101,7 @@ class MainActivity : ComponentActivity() {
 private fun StudioApp() {
     val ctx = LocalContext.current
     var tab by remember { mutableIntStateOf(0) }
-    val tabs = listOf("Inicio", "Pantallas", "Animaciones", "Maqueta", "Orden y notas", "Copias")
+    val tabs = listOf("Inicio", "Pantallas", "En vivo", "Animaciones", "Maqueta", "Orden y notas", "Copias")
 
     // autoguardado en cada cambio y copia de seguridad cada N minutos
     LaunchedEffect(Unit) { while (true) { delay(1200); Studio.tickAutosave(ctx) } }
@@ -113,9 +115,10 @@ private fun StudioApp() {
             when (tab) {
                 0 -> HomeTab()
                 1 -> ScreensTab()
-                2 -> TimelineTab()
-                3 -> MockupTab()
-                4 -> OrderTab()
+                2 -> LiveTab()
+                3 -> TimelineTab()
+                4 -> MockupTab()
+                5 -> OrderTab()
                 else -> BackupsTab()
             }
         }
@@ -211,6 +214,19 @@ internal fun TokenRow(t: Token) {
                 NumberEditor(t, n, 0f..maxOf(200f, t.orig.toFloat() * 2f), "dp", 1f)
             }
             Kind.MS -> {}
+            Kind.FLOAT -> {
+                val n = v.toFloatOrNull() ?: t.orig.toFloat()
+                val mx = maxOf(1f, t.orig.toFloat() * 2f)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Slider(n.coerceIn(0f, mx), { x -> Studio.set(t, "%.2f".format(Locale.US, (x / 0.05f).roundToInt() * 0.05f)) }, Modifier.weight(1f), valueRange = 0f..mx)
+                    Text(Studio.value(t), color = Color.White, fontSize = 12.sp, modifier = Modifier.width(46.dp))
+                }
+            }
+            Kind.FWEIGHT -> androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    items(listOf("Thin", "Light", "Normal", "Medium", "SemiBold", "Bold", "ExtraBold", "Black")) { w -> Chip(w, v == w) { Studio.set(t, w) } }
+                }
+            }
             Kind.TEXT -> {
                 OutlinedTextField(v, { Studio.set(t, it) }, Modifier.fillMaxWidth(), singleLine = true, textStyle = androidx.compose.ui.text.TextStyle(fontSize = 14.sp))
             }

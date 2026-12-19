@@ -51,19 +51,19 @@ def instrument(rel, text):
                         continue
                     key = "%s#%d" % (rel, base + u16(line[:gs]))
                     if kind == "COLOR":
-                        a, b, rep = m.start(0), m.end(0), 'app.gbalibrary.dev.Lv.color("%s", 0x%sL)' % (key, g)
+                        a, b, rep = m.start(0), m.end(0), 'Lv.color("%s", 0x%sL)' % (key, g)
                     elif kind == "SIZE":
-                        a, b, rep = m.start(0), m.end(0), 'app.gbalibrary.dev.Lv.sp("%s", %sf)' % (key, g)
+                        a, b, rep = m.start(0), m.end(0), 'Lv.sp("%s", %sf)' % (key, g)
                     elif kind == "DIM":
-                        a, b, rep = m.start(0), m.end(0), 'app.gbalibrary.dev.Lv.dp("%s", %sf)' % (key, g)
+                        a, b, rep = m.start(0), m.end(0), 'Lv.dp("%s", %sf)' % (key, g)
                     elif kind == "MS":
-                        a, b, rep = gs, ge, 'app.gbalibrary.dev.Lv.ms("%s", %s)' % (key, g)
+                        a, b, rep = gs, ge, 'Lv.ms("%s", %s)' % (key, g)
                     elif kind == "TEXT":
-                        a, b, rep = gs - 1, ge + 1, 'app.gbalibrary.dev.Lv.t("%s", "%s")' % (key, g)
+                        a, b, rep = gs - 1, ge + 1, 'Lv.t("%s", "%s")' % (key, g)
                     elif kind == "FLOAT":
-                        a, b, rep = gs, ge + 1, 'app.gbalibrary.dev.Lv.f("%s", %sf)' % (key, g)
+                        a, b, rep = gs, ge + 1, 'Lv.f("%s", %sf)' % (key, g)
                     else:
-                        a, b, rep = m.start(0), m.end(0), 'app.gbalibrary.dev.Lv.fw("%s", "%s")' % (key, g)
+                        a, b, rep = m.start(0), m.end(0), 'Lv.fw("%s", "%s")' % (key, g)
                     edits.append((a, b, rep))
             # sin solapes; de derecha a izquierda
             edits.sort()
@@ -97,6 +97,7 @@ def main():
                 text = fh.read()
             new, n = instrument(rel, text)
             if n:
+                new = re.sub(r"^(package [^\n]+)", lambda m: m.group(1) + "\n\nimport app.gbalibrary.dev.Lv", new, count=1, flags=re.M)
                 with open(p, "w", encoding="utf-8", newline="") as fh:
                     fh.write(new)
                 total += n; files += 1
