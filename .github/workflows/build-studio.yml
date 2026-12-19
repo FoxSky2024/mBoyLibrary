@@ -1,0 +1,36 @@
+name: Build Studio APK
+
+on:
+  push:
+    branches: [main, master, studio]
+    paths: ["studio/**", ".github/workflows/build-studio.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Build release APK
+        run: |
+          chmod +x gradlew
+          ./gradlew -p studio assembleRelease --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gpokesky-studio-apk
+          path: studio/build/outputs/apk/release/*.apk
+      - name: Publicar release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp studio/build/outputs/apk/release/*.apk GPokeSky-Studio.apk
+          gh release delete studio-latest --yes --cleanup-tag || true
+          gh release create studio-latest GPokeSky-Studio.apk --title "GPokeSky Studio (último)" --notes "APK del Studio, compilado desde main."
