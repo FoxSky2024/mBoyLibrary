@@ -81,7 +81,7 @@ object Studio {
         Kind.DIM to Regex("(\\d+(?:\\.\\d+)?)\\.dp\\b"),
         Kind.MS to Regex("(?:tween\\(\\s*(?:durationMillis\\s*=\\s*)?|durationMillis\\s*=\\s*|delayMillis\\s*=\\s*)(\\d+)"),
         Kind.FLOAT to Regex("(?:alpha\\s*=\\s*|\\.alpha\\(|\\.weight\\(|fillMax(?:Width|Height|Size)\\(|dampingRatio\\s*=\\s*|stiffness\\s*=\\s*)(\\d+(?:\\.\\d+)?)f\\b"),
-        Kind.FWEIGHT to Regex("FontWeight\\.(Thin|ExtraLight|Light|Normal|Medium|SemiBold|Bold|ExtraBold|Black)\\b"),
+        Kind.FWEIGHT to Regex("(?<![\\w.])FontWeight\\.(Thin|ExtraLight|Light|Normal|Medium|SemiBold|Bold|ExtraBold|Black)\\b"),
         Kind.TEXT to Regex("\\b(?:Text|MiniChip|AppButton|AppChip|Subtitle|Dim)\\(\\s*\"([^\"\\\\\\x24\\n]{2,80})\""),
     )
 

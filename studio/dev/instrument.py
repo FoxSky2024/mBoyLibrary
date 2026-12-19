@@ -17,7 +17,7 @@ RX = [
     ("MS", re.compile(r"(?:tween\(\s*(?:durationMillis\s*=\s*)?|durationMillis\s*=\s*|delayMillis\s*=\s*)(\d+)")),
     ("TEXT", re.compile(r'\b(?:Text|MiniChip|AppButton|AppChip|Subtitle|Dim)\(\s*"([^"\\$\n]{2,80})"')),
     ("FLOAT", re.compile(r"(?:alpha\s*=\s*|\.alpha\(|\.weight\(|fillMax(?:Width|Height|Size)\(|dampingRatio\s*=\s*|stiffness\s*=\s*)(\d+(?:\.\d+)?)f\b")),
-    ("FWEIGHT", re.compile(r"FontWeight\.(Thin|ExtraLight|Light|Normal|Medium|SemiBold|Bold|ExtraBold|Black)\b")),
+    ("FWEIGHT", re.compile(r"(?<![\w.])FontWeight\.(Thin|ExtraLight|Light|Normal|Medium|SemiBold|Bold|ExtraBold|Black)\b")),
 ]
 
 def u16(s):
