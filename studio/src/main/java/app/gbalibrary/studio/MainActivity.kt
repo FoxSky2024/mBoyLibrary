@@ -345,32 +345,32 @@ private fun MockupTab() {
                 BoxWithConstraints(Modifier.fillMaxSize()) {
                     val pw = with(LocalDensity.current) { maxWidth.toPx() }
                     val ph = with(LocalDensity.current) { maxHeight.toPx() }
-                    items.forEach { it ->
-                        val isSel = sel == it.id
+                    items.forEach { li ->
+                        val isSel = sel == li.id
                         Box(
-                            Modifier.offset { IntOffset((it.x * pw).roundToInt(), (it.y * ph).roundToInt()) }
-                                .width(maxWidth * it.w).height(maxHeight * it.h)
+                            Modifier.offset { IntOffset((li.x * pw).roundToInt(), (li.y * ph).roundToInt()) }
+                                .width(maxWidth * li.w).height(maxHeight * li.h)
                                 .clip(RoundedCornerShape(6.dp)).background(Accent.copy(alpha = if (isSel) 0.55f else 0.3f))
                                 .border(if (isSel) 2.dp else 1.dp, if (isSel) Color.White else Accent, RoundedCornerShape(6.dp))
-                                .clickable { sel = it.id }
-                                .pointerInput(it.id) {
-                                    detectDragGestures(onDragStart = { sel = it.id }) { c, d ->
+                                .clickable { sel = li.id }
+                                .pointerInput(li.id) {
+                                    detectDragGestures(onDragStart = { sel = li.id }) { c, d ->
                                         c.consume()
-                                        it.x = (it.x + d.x / pw).coerceIn(0f, 1f - it.w)
-                                        it.y = (it.y + d.y / ph).coerceIn(0f, 1f - it.h)
+                                        li.x = (li.x + d.x / pw).coerceIn(0f, 1f - li.w)
+                                        li.y = (li.y + d.y / ph).coerceIn(0f, 1f - li.h)
                                         Studio.markDirty()
                                     }
                                 },
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text(it.label, color = Color.White, fontSize = 10.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(li.label, color = Color.White, fontSize = 10.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Box(
                                 Modifier.align(Alignment.BottomEnd).size(18.dp).background(Color.White, RoundedCornerShape(topStart = 6.dp))
-                                    .pointerInput(it.id) {
+                                    .pointerInput(li.id) {
                                         detectDragGestures { c, d ->
                                             c.consume()
-                                            it.w = (it.w + d.x / pw).coerceIn(0.04f, 1f - it.x)
-                                            it.h = (it.h + d.y / ph).coerceIn(0.04f, 1f - it.y)
+                                            li.w = (li.w + d.x / pw).coerceIn(0.04f, 1f - li.x)
+                                            li.h = (li.h + d.y / ph).coerceIn(0.04f, 1f - li.y)
                                             Studio.markDirty()
                                         }
                                     },
