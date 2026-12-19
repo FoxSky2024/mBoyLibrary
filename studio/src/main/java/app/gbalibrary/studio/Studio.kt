@@ -33,8 +33,33 @@ class LItem(val id: Long, label: String, x: Float, y: Float, w: Float, h: Float,
     var h by mutableStateOf(h)
 }
 
+class FnInfo(val file: String, val name: String, val start: Int, val end: Int, val composable: Boolean, val private: Boolean)
+
+/** Cierra el parentesis/llave que abre en [open], sin contar los de textos ni comentarios. -1 si no cierra. */
+fun matchClose(t: String, open: Int): Int {
+    val oc = t[open]; val cc = when (oc) { '(' -> ')'; '{' -> '}'; '[' -> ']'; else -> return -1 }
+    var d = 0; var i = open
+    while (i < t.length) {
+        val c = t[i]
+        when {
+            c == '"' -> {
+                if (t.startsWith("\"\"\"", i)) { val e = t.indexOf("\"\"\"", i + 3); if (e < 0) return -1; i = e + 2 }
+                else { i++; while (i < t.length && t[i] != '"') { if (t[i] == '\\') i++; i++ } }
+            }
+            c == '\'' -> { i++; while (i < t.length && t[i] != '\'') { if (t[i] == '\\') i++; i++ } }
+            c == '/' && i + 1 < t.length && t[i + 1] == '/' -> { while (i < t.length && t[i] != '\n') i++ }
+            c == '/' && i + 1 < t.length && t[i + 1] == '*' -> { val e = t.indexOf("*/", i + 2); if (e < 0) return -1; i = e + 1 }
+            c == oc -> d++
+            c == cc -> { d--; if (d == 0) return i }
+        }
+        i++
+    }
+    return -1
+}
+
 object Studio {
     val files = LinkedHashMap<String, String>()
+    var fnInfos by mutableStateOf<List<FnInfo>>(emptyList())
     var tokens by mutableStateOf<List<Token>>(emptyList())
     val edits = mutableStateMapOf<String, String>()
     val layout = mutableStateListOf<LItem>()
@@ -175,6 +200,42 @@ object Studio {
             }
         }
         tokens = out
+        scanFns()
+    }
+
+    private val fnDecl = Regex("(?m)^( {0,4})((?:@\\w+\\s+)*)((?:(?:private|internal|public|inline)\\s+)*)fun\\s+(?:<[^>]*>\\s*)?(?:[\\w.<>?]+\\.)?(\\w+)\\s*\\(")
+
+    private fun scanFns() {
+        val out = ArrayList<FnInfo>()
+        for ((rel, text) in files) {
+            if (!rel.endsWith(".kt") || !rel.contains("/java/")) continue
+            for (m in fnDecl.findAll(text)) {
+                val p = m.range.last
+                val pe = matchClose(text, p); if (pe < 0) continue
+                var i = pe + 1
+                while (i < text.length && text[i] != '{' && text[i] != '=' && text[i] != '\n') i++
+                // cuerpo en bloque: la llave puede estar tras el tipo de retorno, en la misma linea
+                if (i >= text.length || text[i] != '{') continue
+                val e = matchClose(text, i); if (e < 0) continue
+                val prev = text.substring(0, m.range.first).trimEnd().substringAfterLast('\n').trim()
+                val comp = m.groupValues[2].contains("Composable") || prev == "@Composable"
+                out.add(FnInfo(rel, m.groupValues[4], i + 1, e, comp, m.groupValues[3].contains("private")))
+            }
+        }
+        fnInfos = out
+        Interp.clear()
+    }
+
+    fun fnFor(name: String, file: String): FnInfo? = fnInfos.firstOrNull { it.name == name && it.file == file && it.composable } ?: fnInfos.firstOrNull { it.name == name && it.composable }
+
+    /** Trozo [start, end) de un archivo con los cambios ya aplicados. */
+    fun applyRange(file: String, start: Int, end: Int): String {
+        val orig = files[file] ?: return ""
+        val ts = tokens.filter { it.file == file && it.start >= start && it.end <= end && changed(it) }.sortedByDescending { it.start }
+        if (ts.isEmpty()) return orig.substring(start, end)
+        val sb = StringBuilder(orig.substring(start, end))
+        for (t in ts) sb.replace(t.start - start, t.end - start, renderValue(t, edits[t.key] ?: t.orig))
+        return sb.toString()
     }
 
     private fun renderValue(t: Token, v: String): String = when (t.kind) {
