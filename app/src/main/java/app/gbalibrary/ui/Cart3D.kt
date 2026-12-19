@@ -34,11 +34,25 @@ fun Cart3D(game: Game, modifier: Modifier = Modifier) {
     var ry by remember { mutableFloatStateOf(-28f) }
     var rx by remember { mutableFloatStateOf(-10f) }
     var touching by remember { mutableStateOf(false) }
+    // inercia al soltar, vuelta suave a la inclinacion de reposo y giro lento + cabeceo mientras nadie lo toca (como la ficha del juego)
+    var yawVel by remember { mutableFloatStateOf(14f) }
+    var pitchVel by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(touching) {
         var last = 0L
+        var clock = 0f
         while (!touching) {
             androidx.compose.runtime.withFrameNanos { t ->
-                if (last != 0L) ry += (t - last) / 1_000_000_000f * 14f
+                if (last != 0L) {
+                    val dt = ((t - last) / 1_000_000_000f).coerceAtMost(0.05f)
+                    clock += dt
+                    ry += yawVel * dt
+                    yawVel += (14f - yawVel) * (1f - kotlin.math.exp(-1.6f * dt)) // frena hasta el giro lento
+                    val target = -10f + 6f * sin(clock * 1.3f)
+                    rx += pitchVel * dt
+                    pitchVel *= kotlin.math.exp(-4f * dt)
+                    rx += (target - rx) * (1f - kotlin.math.exp(-1.8f * dt))
+                    rx = rx.coerceIn(-60f, 60f)
+                }
                 last = t
             }
         }
@@ -47,10 +61,20 @@ fun Cart3D(game: Game, modifier: Modifier = Modifier) {
     val bodyBack = Color(0xFF2E2E37)
     Canvas(
         modifier.pointerInput(Unit) {
-            detectDragGestures(onDragStart = { touching = true }, onDragEnd = { touching = false }, onDragCancel = { touching = false }) { c, d ->
+            var lastT = 0L
+            detectDragGestures(
+                onDragStart = { touching = true; yawVel = 0f; pitchVel = 0f; lastT = 0L },
+                onDragEnd = { touching = false },
+                onDragCancel = { touching = false },
+            ) { c, d ->
                 c.consume()
                 ry += d.x * 0.5f
                 rx = (rx - d.y * 0.4f).coerceIn(-60f, 60f)
+                val dt = if (lastT == 0L) 0.016f else ((c.uptimeMillis - lastT) / 1000f).coerceIn(0.004f, 0.1f)
+                lastT = c.uptimeMillis
+                // velocidad del gesto (suavizada) para que siga girando al soltar
+                yawVel = (yawVel * 0.6f + (d.x * 0.5f / dt) * 0.4f).coerceIn(-900f, 900f)
+                pitchVel = (pitchVel * 0.6f + (-d.y * 0.4f / dt) * 0.4f).coerceIn(-400f, 400f)
             }
         },
     ) {

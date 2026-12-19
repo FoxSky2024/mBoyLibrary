@@ -1,3 +1,9 @@
+## 1.42.0
+- Mapas interactivos leídos de los datos del propio juego (Esmeralda y Rojo Fuego v1.0): toca un lugar y dice cuál es, marca dónde estás y enlaza con sus Pokémon
+- Logros: tarjeta nueva, sonidos nuevos, rareza (común a legendario), platino por juego (logros genéricos + Pokémon) y sala de trofeos en el perfil
+- Cartucho 3D con inercia, cabeceo y giro lento al soltar
+- Datos de cada usuario (ajustes, fondo, perfil y logros) se guardan solos en Users/<nombre>/ y se restauran al reinstalar
+
 ## 1.41.1
 - Mapa de Hoenn corregido: ahora es el Town Map real (comprobado byte a byte contra el desensamblado pokeemerald)
 

@@ -57,6 +57,38 @@ object Users {
         activeId.value = if (list.any { it.id == a }) a else MAIN
     }
 
+    /** Lista de usuarios en GBALibrary/Users/users.json, para recuperarlos al reinstalar. */
+    fun writeIndex(ctx: Context) {
+        val users = File(DataDir.root(ctx), "Users").apply { mkdirs() }
+        val arr = JSONArray()
+        list.forEach { arr.put(JSONObject().put("id", it.id).put("name", it.name).put("color", it.color).put("dir", it.dir)) }
+        File(users, "users.json").writeText(JSONObject().put("active", activeId.value).put("users", arr).toString(1))
+    }
+
+    /** Instalacion nueva con datos existentes: recupera usuarios, activo y los datos de cada uno desde su carpeta. */
+    fun restoreIndex(ctx: Context): Boolean {
+        return try {
+            val f = File(File(DataDir.root(ctx), "Users"), "users.json")
+            if (!f.exists()) return false
+            val j = JSONObject(f.readText())
+            val arr = j.getJSONArray("users")
+            val loaded = ArrayList<AppUser>()
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                loaded.add(AppUser(o.getString("id"), o.optString("name", "Jugador"), o.optLong("color", PALETTE[0]), o.optString("dir", o.getString("id"))))
+            }
+            if (loaded.none { it.id == MAIN }) return false
+            list.clear(); list.addAll(loaded)
+            val a = j.optString("active", MAIN)
+            activeId.value = if (list.any { it.id == a }) a else MAIN
+            save()
+            // perfil de cada usuario y ajustes del activo
+            for (u in list) Persist.loadUser(ctx, u.id, everything = false)
+            Persist.loadUser(ctx, activeId.value, everything = false)
+            true
+        } catch (e: Exception) { false }
+    }
+
     private fun save() {
         val arr = JSONArray()
         list.forEach { arr.put(JSONObject().put("id", it.id).put("name", it.name).put("color", it.color).put("dir", it.dir)) }
