@@ -1,3 +1,9 @@
+## 1.47.0
+- Torneo rehecho como el Mundial del video: eliminatoria de 32 Pokémon con pestañas de ronda (16avos a final), pantalla VS diagonal por tipos, combate en estadio pixelado con cajas de PS, mensajes y daño, y pantalla «X le roba a Y» con las estadísticas
+- Efectividad de tipos («Muy eficaz», «Poco eficaz») y movimientos según el tipo
+- Listas de enfrentamientos con probabilidades reveladas al terminar, cuadro completo, Simular ronda / todo el torneo y combates rápidos
+- Apuestas: eliges hasta 3 de los 32 y cobras apuesta × cuota si ganan el torneo
+
 ## 1.46.0
 - Torneo Battle Royale por regiones (Kanto, Johto, Hoenn): 8 Pokémon en dos grupos de 4 más gran final; el ganador de cada duelo roba la mejor estadística del rival
 - Apuestas con Pawb: eliges hasta 3 Pokémon y su apuesta; si tu elegido gana cobras apuesta × cuota (las cuotas salen de simular el torneo)
