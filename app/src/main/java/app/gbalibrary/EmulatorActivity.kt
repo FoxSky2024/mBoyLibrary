@@ -748,7 +748,7 @@ class EmulatorActivity : ComponentActivity() {
                     },
                 )
             }
-            if (Settings.musicInGame.value && !editing.value && !dockOn && !dockSide) app.gbalibrary.ui.VinylOverlay(Modifier.fillMaxSize())
+            if (Settings.musicInGame.value && !editing.value) app.gbalibrary.ui.VinylOverlay(Modifier.fillMaxSize())
             if (Settings.showFps.value) {
                 Text(
                     "$fps FPS",

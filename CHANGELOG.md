@@ -1,3 +1,8 @@
+## 1.52.0
+- Rangos: nuevo sistema (Novato, Bronce, Plata, Oro, Platino, Diamante, Maestro, Leyenda; con divisiones III-II-I) en el perfil. Suma el nivel del emulador y los logros cumplidos según su dificultad (común 10 … legendario 100, platino 150)
+- Disco de la música otra vez asomando por el borde derecho (también con la segunda pantalla activa), con la imagen que se desvanece hacia la izquierda; se quita el disco de la esquina del reproductor
+- Torneo: habilidades que suben o bajan estadísticas con su efecto visible (Intimidación, Aceleración, Nado Rápido, Clorofila, Cura Lluvia) y etiquetas ATQ/VEL ▲▼ en las cajas de PS
+
 ## 1.51.0
 - Torneo: movimientos de dos turnos (Vuelo, Cavar, Rayo Solar...), que cargan y descansan (Hiperrayo), de daño fijo, Contraataque/Manto Espejo, Explosión, Puño Certero, Magnitud, Venganza, encadenados (Avalancha, Danza Pétalo)
 - Estados: quemado, paralizado, envenenado, dormido y congelado (con su etiqueta en la caja de PS) y habilidades relacionadas (Electricidad Estática, Cuerpo Llama, Sincronía, Muda...)

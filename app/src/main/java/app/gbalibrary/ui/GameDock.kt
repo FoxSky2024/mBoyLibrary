@@ -615,12 +615,6 @@ private fun MusicTab(actions: DockActions) {
                 androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.MusicNote, null, tint = p.accent, modifier = Modifier.padding(start = 24.dp).size(48.dp))
             }
         }
-        // disco giratorio abajo a la izquierda: gira mientras suena y al tocarlo pausa / reanuda
-        Box(
-            Modifier.align(Alignment.BottomStart).padding(start = 10.dp, bottom = 8.dp).size(76.dp)
-                .graphicsLayer { alpha = if (playing) 1f else 0.65f }
-                .clip(androidx.compose.foundation.shape.CircleShape).clickable { Music.toggle(ctx) },
-        ) { Disc(size = 76, angle = discAng) }
         Column(Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(0.62f).padding(horizontal = 10.dp, vertical = 6.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 MiniChip("Reproductor", !showList) { showList = false }

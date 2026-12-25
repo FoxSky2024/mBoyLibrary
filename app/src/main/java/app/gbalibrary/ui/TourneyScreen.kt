@@ -222,6 +222,9 @@ private fun TourneyShow(run: Tourney.Run, picks: Map<Int, Int>, onExit: () -> Un
     var abilPop by remember { mutableStateOf("") }
     var abilSide by remember { mutableIntStateOf(0) }
     var koSide by remember { mutableIntStateOf(-1) }
+    var stg by remember { mutableStateOf(IntArray(4)) }
+    var statTxt by remember { mutableStateOf("") }
+    var statSide by remember { mutableIntStateOf(0) }
     var hitTick by remember { mutableIntStateOf(0) }
     var revealed by remember { mutableStateOf(false) }
     var fast by remember { mutableStateOf(false) }
@@ -243,7 +246,7 @@ private fun TourneyShow(run: Tourney.Run, picks: Map<Int, Int>, onExit: () -> Un
         playing = true; mode = 2
         val r = Tourney.roundOf(cur)
         val d = run.rounds[r][cur - Tourney.ROUND_OFFSET[r]]
-        listRound = r; duel = d; revealed = false; popup = ""; popEff = ""; hitSide = -1; stA = 0; stB = 0; abilPop = ""; koSide = -1
+        listRound = r; duel = d; revealed = false; popup = ""; popEff = ""; hitSide = -1; stA = 0; stB = 0; abilPop = ""; koSide = -1; stg = IntArray(4); statTxt = ""
         scene = 1; w(2400)
         scene = 2; hpA = d.max0; hpB = d.max1
         fun fmt(s: String) = s.replace("{0}", nm(d.a)).replace("{1}", nm(d.b))
@@ -257,7 +260,12 @@ private fun TourneyShow(run: Tourney.Run, picks: Map<Int, Int>, onExit: () -> Un
         val abA = run.field[d.a].abilityEs; val abB = run.field[d.b].abilityEs
         msg = "¡${nm(d.b)}${if (abB.isNotEmpty()) " ($abB)" else ""} sale a la cancha!"; w(1100)
         msg = "¡${nm(d.a)}${if (abA.isNotEmpty()) " ($abA)" else ""} sale a la cancha!"; w(1100)
-        for (n in d.intro) say(n)
+        for (n in d.intro) {
+            say(n)
+            if (n.contains("bajó el Ataque")) {
+                val t = 1 - (n[1] - '0'); statSide = t; statTxt = "ATAQUE ▼"; stg = d.introStg; w(1100); statTxt = ""
+            }
+        }
         for (h in d.hits) {
             val who = if (h.side == 0) d.a else d.b
             if (h.skip != null) {
@@ -265,7 +273,13 @@ private fun TourneyShow(run: Tourney.Run, picks: Map<Int, Int>, onExit: () -> Un
                 if (h.skip.isNotEmpty()) { msg = fmt(h.skip); w(900) }
                 hpA = h.hp0; hpB = h.hp1; stA = h.st0; stB = h.st1
                 if (h.skip.isNotEmpty()) w(700)
+                if (!stg.contentEquals(h.stg)) {
+                    val side = if (h.stg[1] != stg[1]) 0 else if (h.stg[3] != stg[3]) 1 else if (h.stg[0] != stg[0]) 0 else 1
+                    val up = (h.stg[1] > stg[1]) || (h.stg[3] > stg[3])
+                    stg = h.stg; statSide = side; statTxt = if (up) "VELOCIDAD ▲" else "ATAQUE ▼"
+                }
                 for (n in h.notes) say(n)
+                if (statTxt.isNotEmpty()) { w(900); statTxt = "" }
                 continue
             }
             msg = "¡${nm(who)} usó ${h.move.name}!"; popup = ""; popEff = ""; w(650)
@@ -327,7 +341,7 @@ private fun TourneyShow(run: Tourney.Run, picks: Map<Int, Int>, onExit: () -> Un
                     if (d == null || scene == 0) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Pulsa «Continuar» para el siguiente combate", color = Color(0xFF9FB0D8), fontSize = 13.sp) }
                     else when (scene) {
                         1 -> VsScene(run, d, Tourney.ROUND_NAMES[Tourney.roundOf((cur).coerceAtMost(Tourney.TOTAL_MATCHES - 1))], revealed)
-                        2 -> BattleScene(run, d, hpA, hpB, stA, stB, abilPop, abilSide, koSide, msg, popup, popEff, hitSide, shake, fx, fxOn, fxType, fxSide)
+                        2 -> BattleScene(run, d, hpA, hpB, stA, stB, stg, statTxt, statSide, abilPop, abilSide, koSide, msg, popup, popEff, hitSide, shake, fx, fxOn, fxType, fxSide)
                         else -> StealScene(run, d)
                     }
                 }
@@ -724,7 +738,7 @@ private fun VsScene(run: Tourney.Run, d: Tourney.Duel, roundName: String, reveal
 }
 
 @Composable
-private fun HpBox(name: String, types: List<String>, ability: String, status: Int, hp: Int, max: Int, showNumbers: Boolean, modifier: Modifier) {
+private fun HpBox(name: String, types: List<String>, ability: String, status: Int, atkSt: Int, speSt: Int, hp: Int, max: Int, showNumbers: Boolean, modifier: Modifier) {
     val shown by animateIntAsState(hp, tween(450), label = "hp")
     val f = (shown.toFloat() / max).coerceIn(0f, 1f)
     Column(modifier.width(150.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFFF7F7F2)).border(2.dp, Color(0xFF2C3550), RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 5.dp)) {
@@ -735,6 +749,10 @@ private fun HpBox(name: String, types: List<String>, ability: String, status: In
                 Text(lab, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Black, modifier = Modifier.padding(end = 3.dp).clip(RoundedCornerShape(3.dp)).background(col).padding(horizontal = 3.dp))
             }
             types.forEach { Box(Modifier.padding(start = 3.dp).size(10.dp).clip(RoundedCornerShape(3.dp)).background(typeColor(it))) }
+        }
+        if (atkSt != 0 || speSt != 0) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (atkSt != 0) Text("ATQ ${if (atkSt > 0) "▲" else "▼"}${kotlin.math.abs(atkSt)}", color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Black, modifier = Modifier.clip(RoundedCornerShape(3.dp)).background(if (atkSt > 0) Color(0xFF2E9E4F) else Color(0xFFC03A3A)).padding(horizontal = 3.dp))
+            if (speSt != 0) Text("VEL ${if (speSt > 0) "▲" else "▼"}${kotlin.math.abs(speSt)}", color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Black, modifier = Modifier.clip(RoundedCornerShape(3.dp)).background(if (speSt > 0) Color(0xFF2E9E4F) else Color(0xFFC03A3A)).padding(horizontal = 3.dp))
         }
         if (ability.isNotEmpty()) Text(ability, color = Color(0xFF5A6A8A), fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -750,7 +768,7 @@ private fun HpBox(name: String, types: List<String>, ability: String, status: In
 /** Combate en el estadio pixelado: público, césped, plataformas, cajas de PS, animación del ataque y barra de mensajes. */
 @Composable
 private fun BattleScene(
-    run: Tourney.Run, d: Tourney.Duel, hpA: Int, hpB: Int, stA: Int, stB: Int, abilPop: String, abilSide: Int, koSide: Int, msg: String, popup: String, popEff: String, hitSide: Int, shake: Animatable<Float, *>,
+    run: Tourney.Run, d: Tourney.Duel, hpA: Int, hpB: Int, stA: Int, stB: Int, stg: IntArray, statTxt: String, statSide: Int, abilPop: String, abilSide: Int, koSide: Int, msg: String, popup: String, popEff: String, hitSide: Int, shake: Animatable<Float, *>,
     fx: Animatable<Float, *>, fxOn: Boolean, fxType: String, fxSide: Int,
 ) {
     val a = run.field[d.a]; val b = run.field[d.b]
@@ -799,8 +817,8 @@ private fun BattleScene(
             val aPos = Offset(W * 0.27f, H * 0.60f); val bPos = Offset(W * 0.70f, H * 0.40f)
             drawMoveFx(fxType, fx.value, if (fxSide == 0) aPos else bPos, if (fxSide == 0) bPos else aPos)
         }
-        HpBox(Species.name(b.dex), b.types, b.abilityEs, stB, hpB, d.max1, false, Modifier.align(Alignment.TopStart).padding(8.dp))
-        HpBox(Species.name(a.dex), a.types, a.abilityEs, stA, hpA, d.max0, true, Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = h * 0.16f + 6.dp))
+        HpBox(Species.name(b.dex), b.types, b.abilityEs, stB, stg[2], stg[3], hpB, d.max1, false, Modifier.align(Alignment.TopStart).padding(8.dp))
+        HpBox(Species.name(a.dex), a.types, a.abilityEs, stA, stg[0], stg[1], hpA, d.max0, true, Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = h * 0.16f + 6.dp))
         if (popup.isNotEmpty() || popEff.isNotEmpty()) {
             val vx = if (hitSide == 0) w * 0.70f else w * 0.27f
             val vy = if (hitSide == 0) h * 0.30f else h * 0.50f
@@ -810,6 +828,13 @@ private fun BattleScene(
             }
         }
         if (hitSide >= 0 && (popEff.startsWith("Muy") || popEff.contains("crítico"))) Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = shake.value * 0.28f)))
+        if (statTxt.isNotEmpty()) {
+            val sx = if (statSide == 0) w * 0.27f else w * 0.70f
+            val sy = if (statSide == 0) h * 0.50f else h * 0.30f
+            val up = statTxt.contains("▲")
+            Text(statTxt, color = if (up) Color(0xFF6BFF8A) else Color(0xFFFF6B6B), fontWeight = FontWeight.Black, fontSize = 15.sp,
+                modifier = Modifier.offset(x = sx - 50.dp, y = sy - 30.dp).width(100.dp).background(Color(0x99000000), RoundedCornerShape(6.dp)).padding(2.dp), textAlign = TextAlign.Center)
+        }
         val pk by animateFloatAsState(if (abilPop.isNotEmpty()) 1f else 0f, tween(220), label = "pill")
         if (pk > 0.01f) Box(
             (if (abilSide == 1) Modifier.align(Alignment.TopStart).padding(start = 8.dp, top = 62.dp) else Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = h * 0.16f + 74.dp))

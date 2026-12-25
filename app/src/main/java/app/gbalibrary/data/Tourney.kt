@@ -42,11 +42,11 @@ object Tourney {
 
     /**
      * Un turno de un lado: [side] 0 = el primero del duelo (a), 1 = el segundo (b). hp0/hp1 = vida restante tras el golpe.
-     * [notes] = avisos (habilidades, golpes múltiples, retroceso...) con {0}/{1} = nombre de a/b; si empiezan por "@N|" es una habilidad del lado N que se activa. [st0]/[st1] = estado (0 ninguno, 1 quemado, 2 paralizado, 3 envenenado, 4 dormido, 5 congelado). Si [skip] no es null no hay ataque:
+     * [notes] = avisos (habilidades, golpes múltiples, retroceso...) con {0}/{1} = nombre de a/b; si empiezan por "@N|" es una habilidad del lado N que se activa. [stg] = etapas [Ataque a, Velocidad a, Ataque b, Velocidad b]. [st0]/[st1] = estado (0 ninguno, 1 quemado, 2 paralizado, 3 envenenado, 4 dormido, 5 congelado). Si [skip] no es null no hay ataque:
      * es un aviso (retrocedió, holgazanea, tormenta de arena...).
      */
     class Hit(val side: Int, val dmg: Int, val hp0: Int, val hp1: Int, val crit: Boolean, val eff: Double, val move: Move, val miss: Boolean,
-              val notes: List<String> = emptyList(), val skip: String? = null, val st0: Int = 0, val st1: Int = 0)
+              val notes: List<String> = emptyList(), val skip: String? = null, val st0: Int = 0, val st1: Int = 0, val stg: IntArray = IntArray(4))
 
     /**
      * Duelo entre dos del campo (índices). [stat] = estadística robada (-1 ninguna) y [value] su nuevo valor.
@@ -56,7 +56,7 @@ object Tourney {
     class Duel(val a: Int, val b: Int, val max0: Int, val max1: Int, val hits: List<Hit>, val winner: Int, val loser: Int,
                val stat: Int, val value: Int, val pA: Double, val sa: IntArray, val sb: IntArray,
                val ma: List<Move>, val mb: List<Move>, val stolenMove: Move?, val droppedMove: Move?,
-               val firstSide: Int, val winHp: Int, val winMax: Int, val finisher: Hit?, val intro: List<String> = emptyList())
+               val firstSide: Int, val winHp: Int, val winMax: Int, val finisher: Hit?, val intro: List<String> = emptyList(), val introStg: IntArray = IntArray(4))
 
     class Run(val region: Int, val field: List<Mon>, val rounds: List<List<Duel>>, val champion: Int, val odds: DoubleArray, val finalStats: List<IntArray>)
 
@@ -242,7 +242,11 @@ object Tourney {
         var tookPhys = 0; var tookSpec = 0; var movedSecond = false; var selfKO = false
     }
     private fun stageMul(s: Int) = if (s >= 0) (2 + s) / 2.0 else 2.0 / (2 - s)
-    private fun spd(s: Side) = stOf(s.m.stats[5]) * stageMul(s.speSt) * (if (s.st == 2) 0.25 else 1.0)
+    private fun spd(s: Side, weather: Int = 0): Double {
+        var v = stOf(s.m.stats[5]) * stageMul(s.speSt) * (if (s.st == 2) 0.25 else 1.0)
+        if ((s.ab == "swift-swim" && weather == 1) || (s.ab == "chlorophyll" && weather == 2)) v *= 2.0
+        return v
+    }
 
     private fun absorbKind(def: Side, mv: Move, eff: Double): String? = when {
         def.ab == "levitate" && mv.type == "ground" -> "lev"
@@ -338,14 +342,14 @@ object Tourney {
     private fun pick(att: Side, def: Side, weather: Int): Move = att.chargeMove ?: att.lock
         ?: att.m.moves.maxByOrNull { expected(att, def, it, weather) + it.prio * 0.01 } ?: att.m.moves.first()
 
-    private class Sim(val hits: List<Hit>, val aWins: Boolean, val max0: Int, val max1: Int, val firstSide: Int, val intro: List<String>)
+    private class Sim(val hits: List<Hit>, val aWins: Boolean, val max0: Int, val max1: Int, val firstSide: Int, val intro: List<String>, val introStg: IntArray)
 
     private fun sim(a: Mon, b: Mon, rnd: Random): Sim {
         val s = arrayOf(Side(a), Side(b))
         val hits = ArrayList<Hit>(); val intro = ArrayList<String>()
         var weather = 0; var wLeft = 0
         fun H(i: Int, dmg: Int, crit: Boolean, eff: Double, m: Move, miss: Boolean, notes: List<String> = emptyList(), skip: String? = null) {
-            hits.add(Hit(i, dmg, s[0].hp, s[1].hp, crit, eff, m, miss, notes, skip, s[0].st, s[1].st))
+            hits.add(Hit(i, dmg, s[0].hp, s[1].hp, crit, eff, m, miss, notes, skip, s[0].st, s[1].st, intArrayOf(s[0].atkSt, s[0].speSt, s[1].atkSt, s[1].speSt)))
         }
         fun skipHit(i: Int, text: String, notes: List<String> = emptyList()) = H(i, 0, false, 1.0, s[i].m.moves.first(), false, notes, text)
         fun nm(i: Int) = "{$i}"
@@ -382,11 +386,16 @@ object Tourney {
                 "sand-stream" -> { weather = 3; wLeft = 5; intro.add("@$i|La habilidad de {$i} levantó una tormenta de arena.") }
             }
         }
+        for (i in fastFirst) {
+            if (s[i].ab == "swift-swim" && weather == 1) intro.add("@$i|{$i} duplica su Velocidad con la lluvia.")
+            if (s[i].ab == "chlorophyll" && weather == 2) intro.add("@$i|{$i} duplica su Velocidad con el sol.")
+        }
         for (i in fastFirst) if (s[i].ab == "intimidate") {
             val f = s[1 - i]
             if (f.ab == "clear-body" || f.ab == "white-smoke" || f.ab == "hyper-cutter") intro.add("@${1 - i}|{${1 - i}} (${f.m.abilityEs}) impidió que le bajaran el Ataque.")
             else { f.atkSt = (f.atkSt - 1).coerceAtLeast(-6); intro.add("@$i|{$i} bajó el Ataque de {${1 - i}}.") }
         }
+        val introStg = intArrayOf(s[0].atkSt, s[0].speSt, s[1].atkSt, s[1].speSt)
         var firstSide = -1
         var round = 0
 
@@ -395,7 +404,7 @@ object Tourney {
             for (x in s) { x.tookPhys = 0; x.tookSpec = 0; x.movedSecond = false }
             val mv = arrayOf(pick(s[0], s[1], weather), pick(s[1], s[0], weather))
             val order = if (mv[0].prio != mv[1].prio) (if (mv[0].prio > mv[1].prio) listOf(0, 1) else listOf(1, 0))
-            else if (spd(s[0]) > spd(s[1])) listOf(0, 1) else if (spd(s[1]) > spd(s[0])) listOf(1, 0) else if (rnd.nextBoolean()) listOf(0, 1) else listOf(1, 0)
+            else if (spd(s[0], weather) > spd(s[1], weather)) listOf(0, 1) else if (spd(s[1], weather) > spd(s[0], weather)) listOf(1, 0) else if (rnd.nextBoolean()) listOf(0, 1) else listOf(1, 0)
             if (firstSide < 0) firstSide = order[0]
             s[order[1]].movedSecond = true
             for ((k, i) in order.withIndex()) {
@@ -500,6 +509,7 @@ object Tourney {
                 if (weather == 3 && x.ab != "sand-veil" && x.m.types.none { it == "rock" || it == "ground" || it == "steel" }) {
                     x.hp = (x.hp - (x.max / 16).coerceAtLeast(1)).coerceAtLeast(0); skipHit(i, "La tormenta de arena zarandea a {$i}.")
                 }
+                if (x.hp > 0 && weather == 1 && x.ab == "rain-dish" && x.hp < x.max) { x.hp = (x.hp + (x.max / 16).coerceAtLeast(1)).coerceAtMost(x.max); skipHit(i, "", listOf("@$i|La habilidad de {$i} le devolvió PS con la lluvia.")) }
                 if (x.hp > 0 && x.st == 1) { x.hp = (x.hp - (x.max / 8).coerceAtLeast(1)).coerceAtLeast(0); skipHit(i, "{$i} sufre las heridas de la quemadura.") }
                 if (x.hp > 0 && x.st == 3) { x.hp = (x.hp - (x.max / 8).coerceAtLeast(1)).coerceAtLeast(0); skipHit(i, "{$i} sufre por el veneno.") }
                 if (x.hp > 0 && x.st != 0 && x.ab == "shed-skin" && rnd.nextInt(3) == 0) { x.st = 0; skipHit(i, "", listOf("@$i|La habilidad de {$i} curó su problema de estado.")) }
@@ -513,7 +523,7 @@ object Tourney {
         val aWins = if (h0 <= 0 && h1 > 0) false else if (h1 <= 0 && h0 > 0) true
         else if (h0 <= 0 && h1 <= 0) (if (s[0].selfKO != s[1].selfKO) s[1].selfKO else true)
         else (h0 * 1000L / max0) >= (h1 * 1000L / max1)
-        return Sim(hits, aWins, max0, max1, if (firstSide < 0) 0 else firstSide, intro)
+        return Sim(hits, aWins, max0, max1, if (firstSide < 0) 0 else firstSide, intro, introStg)
     }
 
     private fun duel(field: Array<Mon>, ia: Int, ib: Int, rnd: Random, withProb: Boolean): Duel {
@@ -548,7 +558,7 @@ object Tourney {
         val last = s.hits.lastOrNull { it.skip == null && it.dmg > 0 && (it.side == 0) == s.aWins }
         val wHp = if (s.aWins) s.hits.lastOrNull()?.hp0 ?: s.max0 else s.hits.lastOrNull()?.hp1 ?: s.max1
         return Duel(ia, ib, s.max0, s.max1, s.hits, w, l, best, value, pa, sa, sb, ma, mb, stolen, dropped,
-            s.firstSide, wHp, if (s.aWins) s.max0 else s.max1, last, s.intro)
+            s.firstSide, wHp, if (s.aWins) s.max0 else s.max1, last, s.intro, s.introStg)
     }
 
     private fun playAll(base: List<Mon>, rnd: Random, withProb: Boolean): Run {
