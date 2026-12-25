@@ -33,7 +33,7 @@ object DevServer {
     @Volatile private var current: Activity? = null
     @Volatile private var lastFrame: ByteArray? = null
     private val main = Handler(Looper.getMainLooper())
-    private val pin = (100000 + java.util.Random().nextInt(900000)).toString()
+    @Volatile private var pairUntil = 0L
 
     private fun prefs() = app.getSharedPreferences("dev_server", Context.MODE_PRIVATE)
 
@@ -44,7 +44,7 @@ object DevServer {
         application.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
             override fun onActivityResumed(a: Activity) {
                 current = a
-                if (prefs().getString("token", null) == null) main.postDelayed({ Toast.makeText(a, "Código de Studio: $pin", Toast.LENGTH_LONG).show() }, 800)
+                if (prefs().getString("token", null) == null) pairUntil = System.currentTimeMillis() + 180_000
             }
             override fun onActivityPaused(a: Activity) { if (current === a) current = null }
             override fun onActivityCreated(a: Activity, b: android.os.Bundle?) {}
@@ -100,12 +100,12 @@ object DevServer {
 
         if (path == "/pair" && method == "POST") {
             val o = JSONObject(body)
-            if (o.optString("code") == pin) {
+            if (prefs().getString("token", null) == null && System.currentTimeMillis() < pairUntil) {
                 val t = UUID.randomUUID().toString().replace("-", "")
                 prefs().edit().putString("token", t).putString("name", o.optString("name", "dev")).apply()
                 main.post { current?.let { Toast.makeText(it, "Studio conectado: ${o.optString("name", "dev")}", Toast.LENGTH_SHORT).show() } }
                 json(JSONObject().put("token", t))
-            } else json(JSONObject().put("error", "codigo incorrecto"), 403)
+            } else json(JSONObject().put("error", "abre la app y vuelve a intentar"), 403)
             return
         }
         if (path == "/ping") { json(JSONObject().put("ok", true).put("paired", prefs().getString("token", null) != null).put("authorized", token.isNotEmpty() && token == prefs().getString("token", null)).put("activity", current?.javaClass?.simpleName ?: "(en segundo plano)")); return }

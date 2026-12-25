@@ -1,4 +1,4 @@
-name: Build Dev APK
+name: Build Live APK
 
 on:
   push:
@@ -69,13 +69,13 @@ jobs:
           ./gradlew :app:assembleRelease --no-daemon
       - uses: actions/upload-artifact@v4
         with:
-          name: gpokesky-dev-apk
+          name: gpokesky-live-apk
           path: app/build/outputs/apk/release/*.apk
       - name: Publicar release
         if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/release/*.apk GPokeSky-Dev.apk
-          gh release delete dev-latest --yes --cleanup-tag || true
-          gh release create dev-latest GPokeSky-Dev.apk --title "GPokeSky Dev (último)" --notes "Versión Dev para Studio, compilada desde main."
+          cp app/build/outputs/apk/release/*.apk GPokeSky-Live.apk
+          gh release delete live-latest --yes --cleanup-tag || true
+          gh release create live-latest GPokeSky-Live.apk --title "GPokeSky Live (último)" --notes "Versión Live para Studio, compilada desde main."

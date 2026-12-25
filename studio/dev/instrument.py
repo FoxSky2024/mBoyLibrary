@@ -114,11 +114,11 @@ def main():
     t = open(g, encoding="utf-8").read()
     if 'applicationIdSuffix = ".dev"' not in t:
         t = t.replace("        release {\n", '        release {\n            applicationIdSuffix = ".dev"\n', 1)
-        t = t.replace('archivesName.set("GPokeSky")', 'archivesName.set("GPokeSky-Dev")')
+        t = t.replace('archivesName.set("GPokeSky")', 'archivesName.set("GPokeSky-Live")')
         open(g, "w", encoding="utf-8").write(t)
     m = os.path.join(ROOT, "app", "src", "main", "AndroidManifest.xml")
     t = open(m, encoding="utf-8").read()
-    t = t.replace('android:label="GPokeSky"', 'android:label="GPokeSky Dev"')
+    t = t.replace('android:label="GPokeSky"', 'android:label="GPokeSky Live"')
     open(m, "w", encoding="utf-8").write(t)
 
 if __name__ == "__main__":

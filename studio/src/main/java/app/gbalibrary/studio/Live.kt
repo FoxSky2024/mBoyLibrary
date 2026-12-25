@@ -19,7 +19,7 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 
-/** Conexion con GPokeSky Dev (en el mismo dispositivo, por 127.0.0.1). Cuenta dev = nombre + token que entrega el emulador al emparejar. */
+/** Conexion con GPokeSky Live (en el mismo dispositivo, por 127.0.0.1). Cuenta dev = nombre + token que entrega el emulador al emparejar. */
 object Live {
     var port by mutableIntStateOf(8765)
     var devName by mutableStateOf("Dev")
@@ -61,22 +61,21 @@ object Live {
     }
 
     /** Comprueba la conexion; si no esta emparejado y hay codigo, se empareja. */
-    suspend fun connect(ctx: Context, code: String) {
+    suspend fun connect(ctx: Context) {
         status = "Conectando…"
         withContext(Dispatchers.IO) {
             try {
                 var (c, d) = call("GET", "/ping")
                 var o = JSONObject(String(d))
                 if (!o.optBoolean("authorized")) {
-                    if (code.isBlank()) { connected = false; status = "Falta el código que sale al abrir GPokeSky Dev"; return@withContext }
-                    val (pc, pd) = call("POST", "/pair", JSONObject().put("code", code.trim()).put("name", devName).toString())
-                    if (pc != 200) { connected = false; status = "Código incorrecto (o ya hay otro dispositivo emparejado)"; return@withContext }
+                                        val (pc, pd) = call("POST", "/pair", JSONObject().put("name", devName).toString())
+                    if (pc != 200) { connected = false; status = "No se pudo emparejar: abre GPokeSky Live y reintenta (o ya hay otro dispositivo emparejado)"; return@withContext }
                     token = JSONObject(String(pd)).getString("token"); save(ctx)
                     val r = call("GET", "/ping"); o = JSONObject(String(r.second))
                 }
                 connected = true; activity = o.optString("activity")
                 status = "Conectado como $devName · ${activity}"
-            } catch (e: Exception) { connected = false; status = "No se encuentra GPokeSky Dev (¿está abierta?): ${e.message}" }
+            } catch (e: Exception) { connected = false; status = "No se encuentra GPokeSky Live (¿está abierta?): ${e.message}" }
         }
     }
 

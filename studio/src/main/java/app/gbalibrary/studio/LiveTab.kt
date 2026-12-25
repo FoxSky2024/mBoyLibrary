@@ -43,7 +43,6 @@ import kotlinx.coroutines.launch
 internal fun LiveTab() {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    var code by remember { mutableStateOf("") }
     var showFrame by remember { mutableStateOf(false) }
     var onlyActive by remember { mutableStateOf(true) }
     var q by remember { mutableStateOf("") }
@@ -51,14 +50,13 @@ internal fun LiveTab() {
 
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Card {
-            Text("Conexión con GPokeSky Dev", color = Color.White, fontWeight = FontWeight.Bold)
-            Text("1) Instala «GPokeSky Dev» (release dev-latest) y ábrela: sale un código de 6 cifras.\n2) Escríbelo aquí y pulsa Conectar. Queda guardado como tu cuenta dev.\n3) Abre las dos apps en pantalla dividida para ver cada cambio en vivo.", color = Dim, fontSize = 12.sp)
+            Text("Conexión con GPokeSky Live", color = Color.White, fontWeight = FontWeight.Bold)
+            Text("1) Instala «GPokeSky Live» (release live-latest) y ábrela.\n2) Pulsa Conectar (hasta 3 min después de abrirla). Queda guardado como tu cuenta.\n3) Abre las dos apps en pantalla dividida para ver cada cambio en vivo.", color = Dim, fontSize = 12.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(Live.devName, { Live.devName = it }, Modifier.weight(1f), singleLine = true, label = { Text("Cuenta dev", fontSize = 11.sp) })
-                OutlinedTextField(code, { code = it.filter { c -> c.isDigit() }.take(6) }, Modifier.weight(1f), singleLine = true, label = { Text("Código", fontSize = 11.sp) })
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { scope.launch { Live.connect(ctx, code); Live.save(ctx); if (Live.connected) Live.pushAll() } }) { Text(if (Live.connected) "Reconectar" else "Conectar") }
+                Button(onClick = { scope.launch { Live.connect(ctx); Live.save(ctx); if (Live.connected) Live.pushAll() } }) { Text(if (Live.connected) "Reconectar" else "Conectar") }
                 if (Live.token.isNotEmpty()) TextButton(onClick = { Live.disconnect(ctx) }) { Text("Olvidar cuenta") }
             }
             Text(Live.status, color = if (Live.connected) Color(0xFF69DB7C) else Dim, fontSize = 12.sp)
@@ -105,7 +103,7 @@ internal fun LiveTab() {
                     Switch(showFrame, { showFrame = it })
                     Text("Ver y tocar la pantalla del emulador aquí", color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp))
                 }
-                Text("Solo se actualiza mientras GPokeSky Dev está a la vista (pantalla dividida o ventana flotante).", color = Dim, fontSize = 11.sp)
+                Text("Solo se actualiza mientras GPokeSky Live está a la vista (pantalla dividida o ventana flotante).", color = Dim, fontSize = 11.sp)
                 val fr = Live.frame
                 if (showFrame && fr != null) {
                     var sz by remember { mutableStateOf(IntSize(1, 1)) }
