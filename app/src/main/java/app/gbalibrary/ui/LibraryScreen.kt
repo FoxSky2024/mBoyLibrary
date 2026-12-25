@@ -251,6 +251,7 @@ fun LibraryApp(vm: LibraryViewModel, actions: LibraryActions, onPlay: (Game) -> 
                 showGallery -> "gallery"
                 MusicNav.show.value -> "music"
                 ShopNav.show.value -> "shop"
+                TourneyNav.show.value -> "tourney"
                 showNews -> "news"
                 showProfile -> "profile"
                 else -> "home"
@@ -258,12 +259,13 @@ fun LibraryApp(vm: LibraryViewModel, actions: LibraryActions, onPlay: (Game) -> 
             val select: (String) -> Unit = { id ->
                 Sfx.click()
                 showSettings = false; showGallery = false; showNews = false; showProfile = false
-                ShopNav.show.value = false; MusicNav.show.value = false; DevNav.show.value = false; detailId = null
+                ShopNav.show.value = false; MusicNav.show.value = false; TourneyNav.show.value = false; DevNav.show.value = false; detailId = null
                 when (id) {
                     "settings" -> showSettings = true
                     "gallery" -> showGallery = true
                     "music" -> MusicNav.show.value = true
                     "shop" -> ShopNav.show.value = true
+                    "tourney" -> TourneyNav.show.value = true
                     "news" -> showNews = true
                     "profile" -> showProfile = true
                 }
@@ -277,6 +279,7 @@ fun LibraryApp(vm: LibraryViewModel, actions: LibraryActions, onPlay: (Game) -> 
                     showGallery -> GalleryScreen(onBack = { showGallery = false })
                     MusicNav.show.value -> MusicScreen(actions, onBack = { MusicNav.show.value = false })
                     ShopNav.show.value -> ShopScreen(onBack = { ShopNav.show.value = false })
+                    TourneyNav.show.value -> TourneyScreen(onBack = { TourneyNav.show.value = false })
                     showNews -> NewsScreen(vm, onBack = { showNews = false })
                     showProfile -> ProfileScreen(
                         vm = vm,
@@ -961,7 +964,7 @@ fun FitTitle(
 @Composable
 private fun AppRail(vertical: Boolean, current: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
     val p = LocalPalette.current
-    val items = listOf("home", "shop", "music", "gallery", "news", "profile", "settings")
+    val items = listOf("home", "shop", "tourney", "music", "gallery", "news", "profile", "settings")
     val bg = Color.Transparent // barra transparente
     @Composable
     fun item(id: String) {
@@ -982,6 +985,7 @@ private fun AppRail(vertical: Boolean, current: String, onSelect: (String) -> Un
                 when (id) {
                     "home" -> Ic(androidx.compose.material.icons.Icons.Filled.Home, 24.dp, tint)
                     "shop" -> PawIcon(22.dp, tint)
+                    "tourney" -> Ic(androidx.compose.material.icons.Icons.Filled.EmojiEvents, 22.dp, tint)
                     "music" -> Ic(androidx.compose.material.icons.Icons.Filled.MusicNote, 22.dp, tint)
                     "gallery" -> Ic(androidx.compose.material.icons.Icons.Filled.PhotoLibrary, 22.dp, tint)
                     "news" -> Ic(androidx.compose.material.icons.Icons.Filled.RssFeed, 22.dp, tint)

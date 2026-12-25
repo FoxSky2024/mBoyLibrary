@@ -1,3 +1,9 @@
+## 1.46.0
+- Torneo Battle Royale por regiones (Kanto, Johto, Hoenn): 8 Pokémon en dos grupos de 4 más gran final; el ganador de cada duelo roba la mejor estadística del rival
+- Apuestas con Pawb: eliges hasta 3 Pokémon y su apuesta; si tu elegido gana cobras apuesta × cuota (las cuotas salen de simular el torneo)
+- Nuevo botón del torneo en la barra lateral
+- Música (segunda pantalla): vuelve el disco giratorio, al tocarlo pausa o reanuda
+
 ## 1.45.0
 - Huevo más pequeño (tamaño parecido al de los demás sprites)
 - Música: la portada se desvanece de verdad hasta desaparecer hacia la derecha

@@ -581,6 +581,16 @@ private fun MusicTab(actions: DockActions) {
     val playing = Music.playing.value
     fun fmt(ms: Int) = "%d:%02d".format(ms / 60000, ms / 1000 % 60)
     var swipe by remember { mutableFloatStateOf(0f) }
+    var discAng by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(playing) {
+        var last = 0L
+        while (playing) {
+            androidx.compose.runtime.withFrameNanos { n ->
+                if (last != 0L) discAng = (discAng + (n - last) / 1_000_000f * 0.1125f) % 360f
+                last = n
+            }
+        }
+    }
     Box(
         Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)).background(p.card.copy(alpha = 0.55f))
             .pointerInput(Unit) {
@@ -605,6 +615,12 @@ private fun MusicTab(actions: DockActions) {
                 androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.MusicNote, null, tint = p.accent, modifier = Modifier.padding(start = 24.dp).size(48.dp))
             }
         }
+        // disco giratorio abajo a la izquierda: gira mientras suena y al tocarlo pausa / reanuda
+        Box(
+            Modifier.align(Alignment.BottomStart).padding(start = 10.dp, bottom = 8.dp).size(76.dp)
+                .graphicsLayer { alpha = if (playing) 1f else 0.65f }
+                .clip(androidx.compose.foundation.shape.CircleShape).clickable { Music.toggle(ctx) },
+        ) { Disc(size = 76, angle = discAng) }
         Column(Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(0.62f).padding(horizontal = 10.dp, vertical = 6.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 MiniChip("Reproductor", !showList) { showList = false }
