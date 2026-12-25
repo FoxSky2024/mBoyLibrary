@@ -158,6 +158,7 @@ fun ProfileScreen(
                             LinearProgressIndicator(progress = { st.levelFrac }, modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape), color = p.accent)
                         }
                     }
+                    item { Panel { RankCard(st, all) } }
                     item {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             StatBox(Icons.Filled.SportsEsports, "${st.games}", "Juegos", Modifier.weight(1f))
