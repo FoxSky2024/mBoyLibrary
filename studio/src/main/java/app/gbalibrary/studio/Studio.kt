@@ -272,7 +272,7 @@ object Studio {
 
     // ---------- estado, autoguardado y copias ----------
 
-    fun set(t: Token, v: String) { if (v == t.orig) edits.remove(t.key) else edits[t.key] = v; markDirty(); Live.push(t.key, if (v == t.orig) null else v) }
+    fun set(t: Token, v: String) { if (v == t.orig) edits.remove(t.key) else edits[t.key] = v; markDirty() }
     fun markDirty() { dirty = true }
 
     private fun stateJson(): JSONObject {
