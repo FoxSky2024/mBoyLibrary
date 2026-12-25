@@ -126,7 +126,7 @@ fun TourneyScreen(onBack: () -> Unit) {
                     }
                     Text("Ganados ${Tourney.won(ctx)}/${Tourney.played(ctx)} · neto ${Tourney.net(ctx)}", color = p.dim, fontSize = 10.sp, modifier = Modifier.padding(start = 6.dp))
                 }
-                Text("32 Pokémon, eliminatoria directa. Elige hasta ${Tourney.MAX_PICKS}: si tu elegido gana el torneo cobras la apuesta × cuota; si no, la pierdes.", color = p.dim, fontSize = 11.sp)
+                Text("63 Pokémon: Previa de 62 y eliminatoria. Elige hasta ${Tourney.MAX_PICKS}: si tu elegido gana el torneo cobras la apuesta × cuota; si no, la pierdes.", color = p.dim, fontSize = 11.sp)
                 val cols = if (LocalConfiguration.current.screenWidthDp > 600) 8 else 4
                 val order = remember(r) { r.field.indices.sortedBy { r.odds[it] } }
                 order.chunked(cols).forEach { rowIds ->
@@ -155,7 +155,7 @@ fun TourneyScreen(onBack: () -> Unit) {
                     Text("Total: ${picks.values.sum()} Pawb", color = p.text, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     Text("¡A APOSTAR!", color = p.onPlay, fontWeight = FontWeight.Black, fontSize = 14.sp,
                         modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(p.play).clickable { Sfx.enter(); start() }.padding(horizontal = 18.dp, vertical = 10.dp))
-                    Text("Otros 32", color = p.text, fontSize = 12.sp, modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(p.card).clickable { Sfx.click(); newField() }.padding(horizontal = 12.dp, vertical = 10.dp))
+                    Text("Otros 63", color = p.text, fontSize = 12.sp, modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(p.card).clickable { Sfx.click(); newField() }.padding(horizontal = 12.dp, vertical = 10.dp))
                 }
                 msg?.let { Text(it, color = Color(0xFFFF8A80), fontSize = 12.sp) }
             }
@@ -255,7 +255,13 @@ private fun TourneyShow(run: Tourney.Run, picks: Map<Int, Int>, onExit: () -> Un
         listRound = Tourney.roundOf(cur.coerceAtMost(Tourney.TOTAL_MATCHES - 1))
     }
 
-    val known: (Int, Int) -> Boolean = { r, m -> r == 0 || ((Tourney.ROUND_OFFSET[r - 1] + 2 * m) < cur && (Tourney.ROUND_OFFSET[r - 1] + 2 * m + 1) < cur) }
+    val known: (Int, Int) -> Boolean = { r, m ->
+        when {
+            r == 0 -> true
+            r == 1 && m == 15 -> Tourney.ROUND_OFFSET[0] + 30 < cur       // el cabeza de serie espera al último ganador de la previa
+            else -> (Tourney.ROUND_OFFSET[r - 1] + 2 * m) < cur && (Tourney.ROUND_OFFSET[r - 1] + 2 * m + 1) < cur
+        }
+    }
     val alive = Tourney.SIZE - cur
 
     Column(Modifier.fillMaxSize().background(Navy)) {
@@ -264,7 +270,7 @@ private fun TourneyShow(run: Tourney.Run, picks: Map<Int, Int>, onExit: () -> Un
             Text("🏆", fontSize = 18.sp)
             Text("Mundial de ${Tourney.regions[run.region].name}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
             Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                for (r in 0..4) {
+                for (r in 0..5) {
                     val on = listRound == r
                     val done = (cur - Tourney.ROUND_OFFSET[r]).coerceIn(0, Tourney.ROUND_SIZES[r])
                     Column(
@@ -279,7 +285,7 @@ private fun TourneyShow(run: Tourney.Run, picks: Map<Int, Int>, onExit: () -> Un
         // contenido
         Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 6.dp)) {
             when (mode) {
-                0 -> MatchList(run, listRound, cur, picks, alive, known)
+                0 -> MatchesScreen(run, listRound, cur, picks, alive, known)
                 1 -> BracketView(run, cur, picks, known)
                 else -> {
                     val d = duel
@@ -319,7 +325,7 @@ private fun TourneyShow(run: Tourney.Run, picks: Map<Int, Int>, onExit: () -> Un
                 androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     androidx.compose.material3.DropdownMenuItem(text = { Text(if (fast) "Velocidad normal" else "Combates rápidos") }, onClick = { fast = !fast; menu = false })
                     androidx.compose.material3.DropdownMenuItem(text = { Text("Simular todo el torneo") }, onClick = {
-                        menu = false; if (!playing) { cur = Tourney.TOTAL_MATCHES; scene = 0; mode = 1; listRound = 4 }
+                        menu = false; if (!playing) { cur = Tourney.TOTAL_MATCHES; scene = 0; mode = 1; listRound = 5 }
                     })
                     androidx.compose.material3.DropdownMenuItem(text = { Text("Salir") }, onClick = { menu = false; onExit() })
                 }
@@ -328,43 +334,182 @@ private fun TourneyShow(run: Tourney.Run, picks: Map<Int, Int>, onExit: () -> Un
     }
 }
 
-/** Lista de enfrentamientos de una ronda (probabilidades reveladas al terminar). */
+private fun duelAt(run: Tourney.Run, i: Int): Tourney.Duel { val r = Tourney.roundOf(i); return run.rounds[r][i - Tourney.ROUND_OFFSET[r]] }
+private fun roundLabel(r: Int) = if (r == 0) "Ronda previa" else "Ronda de ${Tourney.ROUND_NAMES[r]}"
+
+private fun moveNote(m: Tourney.Move) = when {
+    m.power >= 120 -> "mucha potencia"
+    m.acc < 100 -> "${m.acc}% de precisión"
+    m.type == "fire" -> "10% quemar"
+    m.type == "ice" -> "10% congelar"
+    m.type == "electric" -> "10% paralizar"
+    m.type == "poison" -> "30% envenenar"
+    m.type == "psychic" -> "10% bajar Def. esp."
+    m.type == "rock" -> "30% amedrentar"
+    else -> "sin efectos"
+}
+
 @Composable
-private fun MatchList(run: Tourney.Run, round: Int, cur: Int, picks: Map<Int, Int>, alive: Int, known: (Int, Int) -> Boolean) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("$alive  Quedan en pie", color = Color.White, fontFamily = DockStyles.Minecraft, fontSize = 15.sp)
-        for (m in 0 until Tourney.ROUND_SIZES[round]) {
-            val d = run.rounds[round][m]
-            val played = Tourney.ROUND_OFFSET[round] + m < cur
-            val kn = known(round, m)
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Panel).padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for (side in 0..1) {
-                        val idx = if (side == 0) d.a else d.b
-                        val won = played && d.winner == idx
-                        Row(
-                            Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).background(if (won) Gold.copy(alpha = 0.14f) else Color(0xFF10173A)).border(if (won) 1.5.dp else 0.dp, if (won) Gold else Color.Transparent, RoundedCornerShape(8.dp)).padding(6.dp).alpha(if (played && !won) 0.45f else 1f),
-                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            if (kn) PokeSprite(run.field[idx].dex, 36.dp) else Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) { Text("?", color = Color(0xFF9FB0D8), fontSize = 18.sp) }
-                            Column(Modifier.weight(1f)) {
-                                Text(if (kn) Species.name(run.field[idx].dex) + (if (picks.containsKey(idx)) " ★" else "") else "Por definir", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(if (played) pct(if (side == 0) d.pA else 1 - d.pA) else "?", color = if (won) Gold else Color(0xFF9FB0D8), fontFamily = DockStyles.Minecraft, fontSize = 13.sp)
-                            }
-                        }
-                    }
+private fun TypeDots(types: List<String>) {
+    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        types.forEach { t ->
+            Box(Modifier.size(16.dp).clip(RoundedCornerShape(4.dp)).background(typeColor(t)), contentAlignment = Alignment.Center) {
+                Text((PokeData.TYPE_ES[t] ?: t).take(1), color = Color(0xFF10162E), fontSize = 9.sp, fontWeight = FontWeight.Black)
+            }
+        }
+    }
+}
+
+@Composable
+private fun MatchSide(run: Tourney.Run, idx: Int, shown: Boolean, pctTxt: String, won: Boolean, lost: Boolean, star: Boolean, left: Boolean, modifier: Modifier) {
+    val mon = run.field[idx]
+    Row(modifier.alpha(if (lost) 0.45f else 1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (left) { if (shown) PokeSprite(mon.dex, 62.dp) else Box(Modifier.size(62.dp), contentAlignment = Alignment.Center) { Text("?", color = Color(0xFF9FB0D8), fontSize = 26.sp) } }
+        Column(Modifier.weight(1f), horizontalAlignment = if (left) Alignment.Start else Alignment.End) {
+            Text(if (shown) Species.name(mon.dex) + (if (star) " ★" else "") else "Por definir", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(pctTxt, color = if (won) Up else Color(0xFFB4C0DC), fontFamily = DockStyles.Minecraft, fontSize = 20.sp, fontWeight = FontWeight.Black)
+        }
+        if (!left) { if (shown) PokeSprite(mon.dex, 62.dp) else Box(Modifier.size(62.dp), contentAlignment = Alignment.Center) { Text("?", color = Color(0xFF9FB0D8), fontSize = 26.sp) } }
+    }
+}
+
+/** Tarjeta de un enfrentamiento: degradado por tipos, VS, probabilidades reveladas al jugarse y resumen del robo. */
+@Composable
+private fun MatchCard(run: Tourney.Run, round: Int, m: Int, cur: Int, picks: Map<Int, Int>, known: Boolean, modifier: Modifier) {
+    val d = run.rounds[round][m]
+    val idx = Tourney.ROUND_OFFSET[round] + m
+    val played = idx < cur
+    val next = idx == cur
+    val a = run.field[d.a]; val b = run.field[d.b]
+    val ca = if (known) typeColor(a.types.firstOrNull()) else Color(0xFF2A3560)
+    val cb = if (known) typeColor(b.types.firstOrNull()) else Color(0xFF2A3560)
+    val shape = RoundedCornerShape(12.dp)
+    Column(modifier.clip(shape).background(Panel).border(if (next) 2.dp else 0.dp, if (next) Color.White else Color.Transparent, shape)) {
+        Box(Modifier.fillMaxWidth().height(88.dp).background(Brush.horizontalGradient(listOf(ca.copy(alpha = 0.5f), Color(0xFF10173A), cb.copy(alpha = 0.5f))))) {
+            Row(Modifier.fillMaxSize().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                val aWon = played && d.winner == d.a; val bWon = played && d.winner == d.b
+                MatchSide(run, d.a, known, if (played) pct(d.pA) else "?", aWon, played && !aWon, picks.containsKey(d.a), true, Modifier.weight(1f))
+                Column(Modifier.width(44.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    if (played) { Text(if (aWon) "◀" else "▶", color = Up, fontSize = 11.sp); Text("GANÓ", color = Color(0xFF9FB0D8), fontSize = 8.sp, fontWeight = FontWeight.Bold) }
+                    else Text("VS", color = Color(0xFF9FB0D8), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
-                if (played) {
-                    Text(howText(run, d), color = Color(0xFF9FB0D8), fontSize = 10.sp)
+                MatchSide(run, d.b, known, if (played) pct(1 - d.pA) else "?", bWon, played && !bWon, picks.containsKey(d.b), false, Modifier.weight(1f))
+            }
+        }
+        Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (known) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { TypeDots(a.types); Spacer(Modifier.weight(1f)); TypeDots(b.types) }
+            when {
+                played -> {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         if (d.stat >= 0) {
                             val before = if (d.winner == d.a) d.sa[d.stat] else d.sb[d.stat]
-                            Text("STAT ROBADA  ${Tourney.STAT_ES[d.stat]} $before → ${d.value}", color = Color(0xFF3A2A00), fontSize = 9.sp, fontWeight = FontWeight.Black, modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Gold).padding(horizontal = 6.dp, vertical = 2.dp))
+                            Column(Modifier.weight(1f).clip(RoundedCornerShape(6.dp)).background(Color(0x33FFD54A)).border(1.dp, Color(0x88FFD54A), RoundedCornerShape(6.dp)).padding(5.dp)) {
+                                Text("STAT ROBADA", color = Color(0xFFE0C060), fontSize = 7.sp, fontWeight = FontWeight.Black)
+                                Text("${Tourney.STAT_ES[d.stat].take(3).uppercase()} $before → ${d.value}", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Black)
+                            }
                         }
-                        d.stolenMove?.let { Text("MOV. ROBADO  ${it.name}", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Black, modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(typeColor(it.type).copy(alpha = 0.6f)).padding(horizontal = 6.dp, vertical = 2.dp)) }
+                        d.stolenMove?.let { mv ->
+                            Column(Modifier.weight(1f).clip(RoundedCornerShape(6.dp)).background(Color(0x33FFD54A)).border(1.dp, Color(0x88FFD54A), RoundedCornerShape(6.dp)).padding(5.dp)) {
+                                Text("ATAQUE ROBADO", color = Color(0xFFE0C060), fontSize = 7.sp, fontWeight = FontWeight.Black)
+                                Text(mv.name, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Black, maxLines = 1)
+                            }
+                        }
+                    }
+                    Text(howText(run, d), color = Color.White, fontSize = 10.sp)
+                }
+                next -> Text("Próximo combate · probabilidades al terminar", color = Color(0xFF7F8FB8), fontSize = 9.sp)
+                else -> Text("Pendiente de jugarse", color = Color(0xFF7F8FB8), fontSize = 9.sp)
+            }
+        }
+    }
+}
+
+/** Panel lateral: «N Quedan en pie», ronda y, tras cada combate, resumen del último. */
+@Composable
+private fun InfoPanel(run: Tourney.Run, cur: Int, alive: Int, compact: Boolean, modifier: Modifier) {
+    val r = Tourney.roundOf(cur.coerceAtMost(Tourney.TOTAL_MATCHES - 1))
+    val n = (cur + 1 - Tourney.ROUND_OFFSET[r]).coerceIn(1, Tourney.ROUND_SIZES[r])
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.clip(RoundedCornerShape(12.dp)).background(Panel).padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("$alive", color = Color.White, fontFamily = DockStyles.Minecraft, fontSize = 34.sp, fontWeight = FontWeight.Black)
+            Column {
+                Text("Quedan en pie", color = Color.White, fontWeight = FontWeight.Black, fontSize = 14.sp)
+                Text(if (cur >= Tourney.TOTAL_MATCHES) "Torneo terminado" else roundLabel(r), color = Color(0xFF9FB0D8), fontSize = 11.sp)
+                if (cur < Tourney.TOTAL_MATCHES) Text("combate $n de ${Tourney.ROUND_SIZES[r]}", color = Color(0xFF9FB0D8), fontSize = 11.sp)
+            }
+        }
+        if (compact) return@Column
+        val last = if (cur > 0) duelAt(run, cur - 1) else null
+        if (last == null) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel).padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Arranca la previa", color = Color.White, fontWeight = FontWeight.Black, fontSize = 17.sp)
+                Text("La juegan los 62 con menos stats. Pasan 31 y se arma el cuadro de 32. El que gana se lleva la mejor stat y un ataque de cobertura.", color = Color(0xFFD0D8F0), fontSize = 12.sp)
+            }
+        } else {
+            val w = run.field[last.winner]; val l = run.field[last.loser]
+            val winSide = if (last.winner == last.a) 0 else 1
+            val wStats = if (winSide == 0) last.sa else last.sb
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Panel).border(1.dp, Edge, RoundedCornerShape(12.dp)).padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    PokeSprite(w.dex, 40.dp)
+                    Column(Modifier.weight(1f)) {
+                        Text(Species.name(w.dex), color = Color.White, fontWeight = FontWeight.Black, fontSize = 15.sp)
+                        Text("le ganó a ${Species.name(l.dex)}", color = Color(0xFF9FB0D8), fontSize = 11.sp)
+                    }
+                    PokeSprite(l.dex, 28.dp, dim = true)
+                }
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Color(0xFFF2F4FA)).padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(pct(if (winSide == 0) last.pA else 1 - last.pA), color = Color(0xFF10162E), fontFamily = DockStyles.Minecraft, fontSize = 20.sp, fontWeight = FontWeight.Black)
+                    Column { Text("PROBABILIDAD DE GANAR", color = Color(0xFF3A4568), fontSize = 8.sp, fontWeight = FontWeight.Black); Text("Antes de este combate", color = Color(0xFF3A4568), fontSize = 9.sp) }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).background(Color(0x33FFD54A)).border(1.dp, Color(0x88FFD54A), RoundedCornerShape(8.dp)).padding(6.dp)) {
+                        Text("STAT ROBADA", color = Color(0xFFE0C060), fontSize = 8.sp, fontWeight = FontWeight.Black)
+                        if (last.stat >= 0) {
+                            Text(Tourney.STAT_ES[last.stat], color = Color.White, fontWeight = FontWeight.Black, fontSize = 13.sp)
+                            Text("${wStats[last.stat]} → ${last.value}", color = Gold, fontFamily = DockStyles.Minecraft, fontSize = 15.sp, fontWeight = FontWeight.Black)
+                            Text("Origen: ${Species.name(l.dex)}", color = Color(0xFF9FB0D8), fontSize = 9.sp)
+                        } else Text("Ninguna le sirve", color = Color.White, fontSize = 11.sp)
+                    }
+                    Column(Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).background(Color(0x33FFD54A)).border(1.dp, Color(0x88FFD54A), RoundedCornerShape(8.dp)).padding(6.dp)) {
+                        Text("ATAQUE ROBADO", color = Color(0xFFE0C060), fontSize = 8.sp, fontWeight = FontWeight.Black)
+                        if (last.stolenMove != null) {
+                            Text(last.stolenMove.name, color = Color.White, fontWeight = FontWeight.Black, fontSize = 13.sp)
+                            Text("de ${Species.name(l.dex)} · reemplaza a ${last.droppedMove?.name ?: "—"}", color = Color(0xFF9FB0D8), fontSize = 9.sp)
+                            Text("Aprovecha mejor sus stats actuales.", color = Color(0xFF7F8FB8), fontSize = 8.sp)
+                        } else Text("Ninguno le sirve, no toma ninguno", color = Color.White, fontSize = 11.sp)
+                    }
+                }
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).border(1.dp, Edge, RoundedCornerShape(8.dp)).padding(6.dp)) {
+                    Text("CÓMO GANÓ", color = Color(0xFF7FB5F5), fontSize = 8.sp, fontWeight = FontWeight.Black)
+                    Text(howText(run, last), color = Color.White, fontSize = 11.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MatchesScreen(run: Tourney.Run, round: Int, cur: Int, picks: Map<Int, Int>, alive: Int, known: (Int, Int) -> Boolean) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val wide = maxWidth > 640.dp
+        val cols = if (maxWidth > 420.dp) 2 else 1
+        val list: @Composable (Modifier) -> Unit = { mod ->
+            Column(mod.verticalScroll(rememberScrollState()).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                (0 until Tourney.ROUND_SIZES[round]).chunked(cols).forEach { ids ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ids.forEach { m -> MatchCard(run, round, m, cur, picks, known(round, m), Modifier.weight(1f)) }
+                        repeat(cols - ids.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
             }
+        }
+        if (wide) Row(Modifier.fillMaxSize()) {
+            list(Modifier.weight(1f).fillMaxHeight())
+            InfoPanel(run, cur, alive, false, Modifier.width(290.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(start = 8.dp, top = 6.dp))
+        } else Column(Modifier.fillMaxSize()) {
+            InfoPanel(run, cur, alive, true, Modifier.fillMaxWidth().padding(top = 6.dp))
+            list(Modifier.weight(1f).fillMaxWidth())
         }
     }
 }
@@ -372,10 +517,10 @@ private fun MatchList(run: Tourney.Run, round: Int, cur: Int, picks: Map<Int, In
 /** Cuadro completo: una columna por ronda. */
 @Composable
 private fun BracketView(run: Tourney.Run, cur: Int, picks: Map<Int, Int>, known: (Int, Int) -> Boolean) {
-    val unit = 62.dp
+    val unit = 46.dp
     Row(Modifier.fillMaxSize().horizontalScroll(rememberScrollState()).verticalScroll(rememberScrollState()).padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        for (r in 0..4) {
-            Column(Modifier.width(112.dp).height(unit * 16), verticalArrangement = Arrangement.SpaceAround) {
+        for (r in 0..5) {
+            Column(Modifier.width(112.dp).height(unit * 31), verticalArrangement = Arrangement.SpaceAround) {
                 for (m in 0 until Tourney.ROUND_SIZES[r]) {
                     val d = run.rounds[r][m]
                     val played = Tourney.ROUND_OFFSET[r] + m < cur
@@ -651,13 +796,17 @@ private fun StatRow(name: String, color: Color, value: Int, hot: Boolean, struck
 @Composable
 private fun MoveTile(m: Tourney.Move, hot: Boolean, struck: Boolean, tag: String?, modifier: Modifier = Modifier) {
     Row(
-        modifier.clip(RoundedCornerShape(6.dp)).background(Color(0xFF0E1431)).border(if (hot) 1.dp else 0.dp, if (hot) Gold else Color.Transparent, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 3.dp).alpha(if (struck) 0.45f else 1f),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp),
+        modifier.clip(RoundedCornerShape(8.dp)).background(Color(0xFF0E1431)).border(if (hot) 1.5.dp else 0.dp, if (hot) Gold else Color.Transparent, RoundedCornerShape(8.dp)).padding(5.dp).alpha(if (struck) 0.45f else 1f),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Box(Modifier.size(10.dp).clip(RoundedCornerShape(3.dp)).background(typeColor(m.type)))
-        Text(m.name, color = Color.White, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        if (tag != null) Text(tag, color = Gold, fontSize = 8.sp, fontWeight = FontWeight.Black)
-        Text("${m.power}", color = Color(0xFF9FB0D8), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        Box(Modifier.size(24.dp).clip(RoundedCornerShape(6.dp)).background(typeColor(m.type)), contentAlignment = Alignment.Center) {
+            Text((PokeData.TYPE_ES[m.type] ?: m.type).take(1), color = Color(0xFF10162E), fontSize = 12.sp, fontWeight = FontWeight.Black)
+        }
+        Column(Modifier.weight(1f)) {
+            Text(m.name, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(if (tag != null) tag else moveNote(m), color = if (tag != null) Gold else Color(0xFF8FA0C8), fontSize = 8.sp, maxLines = 1, fontWeight = if (tag != null) FontWeight.Black else FontWeight.Normal)
+        }
+        Text("${m.power}", color = Color(0xFFB4C0DC), fontSize = 11.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -703,10 +852,15 @@ private fun StealScene(run: Tourney.Run, d: Tourney.Duel) {
                             StatRow(Tourney.STAT_ES[k], STAT_COL[k], v, here, here && !win, if (win && here) "ROBADA de $lName" else null)
                         }
                         Spacer(Modifier.height(2.dp))
-                        moves.forEach { mv ->
-                            val isNew = win && d.stolenMove === mv
-                            val taken = !win && d.stolenMove?.name == mv.name
-                            MoveTile(mv, hot = isNew || taken, struck = false, tag = if (isNew) "NUEVO" else if (taken) "ROBADO" else null, modifier = Modifier.fillMaxWidth())
+                        moves.chunked(2).forEach { pair ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                pair.forEach { mv ->
+                                    val isNew = win && d.stolenMove === mv
+                                    val taken = !win && d.stolenMove?.name == mv.name
+                                    MoveTile(mv, hot = isNew || taken, struck = false, tag = if (isNew) "NUEVO" else if (taken) "ROBADO" else null, modifier = Modifier.weight(1f))
+                                }
+                                if (pair.size < 2) Spacer(Modifier.weight(1f))
+                            }
                         }
                         if (win && d.stolenMove != null && d.droppedMove != null) MoveTile(d.droppedMove, hot = false, struck = true, tag = "SUELTA", modifier = Modifier.fillMaxWidth())
                     }
@@ -714,8 +868,23 @@ private fun StealScene(run: Tourney.Run, d: Tourney.Duel) {
             }
             // la estadística "vuela" de la tarjeta del eliminado a la del ganador
             if (d.stat >= 0 && t.value in 0.02f..0.98f) {
-                Text("+$diff ${Tourney.STAT_ES[d.stat].uppercase()}", color = Color(0xFF3A2A00), fontWeight = FontWeight.Black, fontSize = 13.sp,
-                    modifier = Modifier.offset(x = bw * (0.22f + 0.56f * t.value) - 40.dp, y = 150.dp - (40f * kotlin.math.sin(t.value * 3.14f)).dp).clip(RoundedCornerShape(50)).background(Gold).padding(horizontal = 10.dp, vertical = 4.dp))
+                Row(
+                    Modifier.offset(x = bw * (0.22f + 0.56f * t.value) - 60.dp, y = 150.dp - (40f * kotlin.math.sin(t.value * 3.14f)).dp).clip(RoundedCornerShape(10.dp)).background(Gold).padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    PokeSprite(l.dex, 22.dp)
+                    Text("${Tourney.STAT_ES[d.stat].take(3).uppercase()} ${wStats[d.stat]} → ${d.value} (+$diff)", color = Color(0xFF10162E), fontWeight = FontWeight.Black, fontSize = 13.sp)
+                }
+            }
+        }
+        // robo enorme
+        if (d.stat >= 0 && diff >= 40) Column(Modifier.fillMaxWidth().alpha(t.value).clip(RoundedCornerShape(12.dp)).background(Color(0xEE0E1431)).border(2.dp, Gold, RoundedCornerShape(12.dp)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("ROBO ENORME", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Black)
+            Text("¡+$diff en ${Tourney.STAT_ES[d.stat]}!", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Black)
+            Text("$wName pasa de ${wStats[d.stat]} a ${d.value} tras ganarle a $lName.", color = Color(0xFFD0D8F0), fontSize = 11.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Robada · ${Tourney.STAT_ES[d.stat].take(3).uppercase()} ${wStats[d.stat]} → ${d.value}", color = Color(0xFFE0A070), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                d.stolenMove?.let { Text("Robado · ${it.name}", color = Color(0xFFE0A070), fontSize = 10.sp, fontWeight = FontWeight.Bold) }
             }
         }
         // cuadros de resumen
