@@ -1,3 +1,9 @@
+## 1.51.0
+- Torneo: movimientos de dos turnos (Vuelo, Cavar, Rayo Solar...), que cargan y descansan (Hiperrayo), de daño fijo, Contraataque/Manto Espejo, Explosión, Puño Certero, Magnitud, Venganza, encadenados (Avalancha, Danza Pétalo)
+- Estados: quemado, paralizado, envenenado, dormido y congelado (con su etiqueta en la caja de PS) y habilidades relacionadas (Electricidad Estática, Cuerpo Llama, Sincronía, Muda...)
+- Las habilidades se ven al activarse: cartel «HABILIDAD» junto al Pokémon con su aviso (Robustez, Levitación, Intimidación, Clima, Absorbe Agua...)
+- Animaciones: destello en golpes críticos o supereficaces y el Pokémon vencido se desvanece
+
 ## 1.50.0
 - Torneo: solo formas finales (sin pre-evoluciones) y cada Pokémon usa solo movimientos que de verdad puede aprender (datos de PokeAPI); al ganar puede robar un movimiento aunque no lo aprenda
 - Habilidades (Levitación, Intimidación, Poder Puro, Absorbe Agua, Gruesa, Clima...) que se muestran y afectan al combate
