@@ -1,3 +1,10 @@
+## 1.48.0
+- Torneo: cada Pokémon empieza con una build de 4 movimientos y en cada turno usa el más útil contra su rival (potencia, tipo, STAB, efectividad y precisión; ahora también pueden fallar)
+- Al ganar roba la estadística que más le sirve a su estilo y un movimiento solo si le conviene (si no, no toma ninguno)
+- Animaciones de ataque por tipo (fuego, agua, rayo, hojas, hielo, tajos, rocas...) y embestida en los golpes de contacto
+- Pantalla «X le roba a Y» con la estadística volando, cuadros de estadística robada (con la suma total), movimiento robado y «cómo ganó»
+- Combate: sprites mejor colocados, nubes pixeladas y la lista de enfrentamientos con el resumen del robo
+
 ## 1.47.0
 - Torneo rehecho como el Mundial del video: eliminatoria de 32 Pokémon con pestañas de ronda (16avos a final), pantalla VS diagonal por tipos, combate en estadio pixelado con cajas de PS, mensajes y daño, y pantalla «X le roba a Y» con las estadísticas
 - Efectividad de tipos («Muy eficaz», «Poco eficaz») y movimientos según el tipo

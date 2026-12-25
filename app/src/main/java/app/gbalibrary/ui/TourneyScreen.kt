@@ -44,6 +44,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -210,10 +213,16 @@ private fun TourneyShow(run: Tourney.Run, picks: Map<Int, Int>, onExit: () -> Un
     var fast by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     val shake = remember { Animatable(0f) }
+    val fx = remember { Animatable(0f) }
+    var fxOn by remember { mutableStateOf(false) }
+    var fxType by remember { mutableStateOf("normal") }
+    var fxSide by remember { mutableIntStateOf(0) }
+    var fxTick by remember { mutableIntStateOf(0) }
     val nm = { i: Int -> Species.name(run.field[i].dex) }
     val finished = cur >= Tourney.TOTAL_MATCHES
 
     LaunchedEffect(hitTick) { if (hitTick > 0) { shake.snapTo(1f); shake.animateTo(0f, tween(if (fast) 60 else 380)) } }
+    LaunchedEffect(fxTick) { if (fxTick > 0) { fxOn = true; fx.snapTo(0f); fx.animateTo(1f, tween(if (fast) 110 else 750)); fxOn = false } }
     LaunchedEffect(go) {
         if (go == 0 || cur >= Tourney.TOTAL_MATCHES) return@LaunchedEffect
         suspend fun w(ms: Long) = delay(if (fast) ms / 6 else ms)
@@ -227,12 +236,16 @@ private fun TourneyShow(run: Tourney.Run, picks: Map<Int, Int>, onExit: () -> Un
         msg = "¡${nm(d.a)} sale a la cancha!"; w(1100)
         for (h in d.hits) {
             val who = if (h.side == 0) d.a else d.b
-            msg = "¡${nm(who)} usó ${h.move}!"; popup = ""; popEff = ""; w(800)
+            msg = "¡${nm(who)} usó ${h.move.name}!"; popup = ""; popEff = ""; w(650)
+            fxType = h.move.type; fxSide = h.side; fxTick++
+            w(760)
             hitSide = h.side; hpA = h.hp0; hpB = h.hp1
-            popup = "${h.dmg}"
-            popEff = when { h.eff == 0.0 -> "No afecta"; h.eff >= 2.0 -> "Muy eficaz"; h.eff <= 0.5 -> "Poco eficaz"; h.crit -> "¡Golpe crítico!"; else -> "" }
-            hitTick++
-            w(1000)
+            if (h.miss) { popup = ""; popEff = "¡Falló!" } else {
+                popup = "${h.dmg}"
+                popEff = when { h.eff == 0.0 -> "No afecta"; h.eff >= 2.0 -> "Muy eficaz"; h.eff <= 0.5 -> "Poco eficaz"; h.crit -> "¡Golpe crítico!"; else -> "" }
+                hitTick++
+            }
+            w(900)
         }
         popup = ""; popEff = ""; hitSide = -1
         msg = "¡${nm(d.loser)} no puede continuar!"; w(1300)
@@ -273,7 +286,7 @@ private fun TourneyShow(run: Tourney.Run, picks: Map<Int, Int>, onExit: () -> Un
                     if (d == null || scene == 0) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Pulsa «Continuar» para el siguiente combate", color = Color(0xFF9FB0D8), fontSize = 13.sp) }
                     else when (scene) {
                         1 -> VsScene(run, d, Tourney.ROUND_NAMES[Tourney.roundOf((cur).coerceAtMost(Tourney.TOTAL_MATCHES - 1))], revealed)
-                        2 -> BattleScene(run, d, hpA, hpB, msg, popup, popEff, hitSide, shake)
+                        2 -> BattleScene(run, d, hpA, hpB, msg, popup, popEff, hitSide, shake, fx, fxOn, fxType, fxSide)
                         else -> StealScene(run, d)
                     }
                 }
@@ -341,9 +354,15 @@ private fun MatchList(run: Tourney.Run, round: Int, cur: Int, picks: Map<Int, In
                         }
                     }
                 }
-                if (played && d.stat >= 0) {
-                    val before = if (d.winner == d.a) d.sa[d.stat] else d.sb[d.stat]
-                    Text("${Species.name(run.field[d.winner].dex)} roba ${Tourney.STAT_ES[d.stat]} a ${Species.name(run.field[d.loser].dex)}: $before → ${d.value}", color = Color(0xFF9FB0D8), fontSize = 10.sp)
+                if (played) {
+                    Text(howText(run, d), color = Color(0xFF9FB0D8), fontSize = 10.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (d.stat >= 0) {
+                            val before = if (d.winner == d.a) d.sa[d.stat] else d.sb[d.stat]
+                            Text("STAT ROBADA  ${Tourney.STAT_ES[d.stat]} $before → ${d.value}", color = Color(0xFF3A2A00), fontSize = 9.sp, fontWeight = FontWeight.Black, modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Gold).padding(horizontal = 6.dp, vertical = 2.dp))
+                        }
+                        d.stolenMove?.let { Text("MOV. ROBADO  ${it.name}", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Black, modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(typeColor(it.type).copy(alpha = 0.6f)).padding(horizontal = 6.dp, vertical = 2.dp)) }
+                    }
                 }
             }
         }
@@ -377,11 +396,113 @@ private fun BracketView(run: Tourney.Run, cur: Int, picks: Map<Int, Int>, known:
     }
 }
 
+private fun effLabel(e: Double) = when { e == 0.0 -> "no afecta"; e >= 2.0 -> "superefectivo"; e <= 0.5 -> "poco efectivo"; else -> "" }
+
+private fun howText(run: Tourney.Run, d: Tourney.Duel): String {
+    val wn = Species.name(run.field[d.winner].dex)
+    val winSide = if (d.winner == d.a) 0 else 1
+    val sb = StringBuilder()
+    if (d.firstSide == winSide) sb.append("$wn tomó la iniciativa. ")
+    d.finisher?.let { f ->
+        val e = effLabel(f.eff)
+        sb.append("$wn remató con ${f.move.name}${if (e.isNotEmpty()) ", $e" else ""}. ")
+    }
+    sb.append("Terminó con ${d.winHp} de ${d.winMax} PS.")
+    return sb.toString()
+}
+
+private fun fxPalette(type: String): Pair<Color, Color> = when (type) {
+    "fire" -> Color(0xFFF57C2B) to Color(0xFFFFD54A)
+    "water" -> Color(0xFF4FA3F5) to Color(0xFFB9E4FF)
+    "electric" -> Color(0xFFFFE04A) to Color.White
+    "grass" -> Color(0xFF4CC24A) to Color(0xFFA8E86A)
+    "ice" -> Color(0xFF9FE4F5) to Color.White
+    "fighting" -> Color(0xFFE0532B) to Color(0xFFFFB38A)
+    "poison" -> Color(0xFFA24FD0) to Color(0xFFD8A0F5)
+    "ground" -> Color(0xFFB58A4A) to Color(0xFFE0C080)
+    "flying" -> Color(0xFFC7D4FF) to Color.White
+    "psychic" -> Color(0xFFF25A9A) to Color(0xFFFFB0D0)
+    "bug" -> Color(0xFF9DC21F) to Color(0xFFD8F06A)
+    "rock" -> Color(0xFFA89868) to Color(0xFFD8C898)
+    "ghost" -> Color(0xFF6B4FA0) to Color(0xFFB59BE0)
+    "dragon" -> Color(0xFF5A4FE0) to Color(0xFF9FD0FF)
+    "dark" -> Color(0xFF5A4A6A) to Color(0xFF9A8AAA)
+    "steel" -> Color(0xFFB8C4D0) to Color.White
+    else -> Color.White to Color(0xFFCCCCCC)
+}
+
+private val CONTACT = setOf("normal", "fighting", "steel", "flying", "dark")
+
+/** Animación del ataque según el tipo del movimiento: proyectil / rayo / tajos / rocas y el estallido al impactar. */
+private fun DrawScope.drawMoveFx(type: String, t: Float, from: Offset, to: Offset) {
+    val (c1, c2) = fxPalette(type)
+    val travel = (t / 0.6f).coerceIn(0f, 1f)
+    val hitP = ((t - 0.55f) / 0.45f).coerceIn(0f, 1f)
+    val dx = to.x - from.x; val dy = to.y - from.y
+    val len = kotlin.math.sqrt(dx * dx + dy * dy).coerceAtLeast(1f)
+    val nx = -dy / len; val ny = dx / len
+    fun at(p: Float, off: Float) = Offset(from.x + dx * p + nx * off, from.y + dy * p + ny * off)
+    when (type) {
+        "electric" -> if (t < 0.75f) {
+            var prev = from
+            for (i in 1..9) {
+                val p = i / 9f
+                val off = if (i == 9) 0f else (if (i % 2 == 0) 26f else -26f) * (0.6f + 0.4f * kotlin.math.sin(t * 50f + i))
+                val q = at(p, off)
+                drawLine(c1, prev, q, 10f); drawLine(Color.White, prev, q, 3f); prev = q
+            }
+        }
+        "fire", "water", "grass", "ice", "poison", "bug", "ghost", "psychic", "dragon" -> {
+            val n = if (type == "dragon") 14 else 9
+            for (i in 0 until n) {
+                val p = (travel - i * 0.045f).coerceIn(0f, 1f)
+                if (p <= 0f || p >= 1f) continue
+                val off = if (type == "psychic") 0f else kotlin.math.sin(i * 1.9f + p * 8f) * 16f
+                val c = at(p, off)
+                val col = if (i % 2 == 0) c1 else c2
+                when (type) {
+                    "water", "poison", "ghost" -> drawCircle(col, 9f + (i % 3) * 3f, c)
+                    "fire" -> drawCircle(col, 16f - i * 0.8f, c)
+                    "grass" -> rotate(i * 40f + p * 200f, c) { drawRect(col, Offset(c.x - 10f, c.y - 4f), Size(20f, 8f)) }
+                    "ice" -> rotate(45f, c) { drawRect(col, Offset(c.x - 7f, c.y - 7f), Size(14f, 14f)) }
+                    "bug" -> drawRect(col, Offset(c.x - 4f, c.y - 2f), Size(16f, 4f))
+                    "psychic" -> drawCircle(col.copy(alpha = 0.7f), 8f + i * 4f, c, style = Stroke(4f))
+                    else -> drawCircle(col, 15f - i * 0.6f, c)
+                }
+            }
+        }
+        "rock" -> for (i in 0 until 5) {
+            val y = to.y - 230f + 230f * travel
+            rotate(i * 33f + t * 300f, Offset(to.x + (i - 2) * 30f, y)) { drawRect(if (i % 2 == 0) c1 else c2, Offset(to.x + (i - 2) * 30f - 12f, y - 12f), Size(24f, 24f)) }
+        }
+        "ground" -> if (t > 0.2f) for (i in 0 until 5) {
+            val up = kotlin.math.sin((t - 0.2f).coerceIn(0f, 0.8f) / 0.8f * 3.14f) * 70f
+            drawRect(if (i % 2 == 0) c1 else c2, Offset(to.x + (i - 2) * 26f - 11f, to.y + 50f - up), Size(22f, 22f + up * 0.4f))
+        }
+        "flying", "dark" -> if (t > 0.3f) {
+            val a = ((t - 0.3f) / 0.4f).coerceIn(0f, 1f)
+            for (k in 0..2) drawLine((if (k == 1) c2 else c1).copy(alpha = 1f - hitP * 0.6f), Offset(to.x - 50f + k * 28f, to.y - 60f), Offset(to.x - 50f + k * 28f + 50f * a, to.y - 60f + 120f * a), 9f)
+        }
+    }
+    if (hitP > 0f) {
+        val r = 22f + 90f * hitP
+        drawCircle(c1.copy(alpha = (1f - hitP) * 0.85f), r, to, style = Stroke(10f * (1f - hitP) + 2f))
+        for (k in 0 until 8) {
+            val ang = k * 0.7854f + 0.2f
+            val ca = kotlin.math.cos(ang); val sa = kotlin.math.sin(ang)
+            drawLine(c2.copy(alpha = 1f - hitP), Offset(to.x + ca * r * 0.45f, to.y + sa * r * 0.45f), Offset(to.x + ca * r * 1.15f, to.y + sa * r * 1.15f), 6f)
+        }
+        if (type == "steel" || type == "normal") drawCircle(Color.White.copy(alpha = (1f - hitP) * 0.5f), r * 0.6f, to)
+    }
+}
+
 /** Pantalla "VS" diagonal con los colores de tipo de cada uno. */
 @Composable
 private fun VsScene(run: Tourney.Run, d: Tourney.Duel, roundName: String, revealed: Boolean) {
     val a = run.field[d.a]; val b = run.field[d.b]
-    val ca = typeColor(a.types.firstOrNull()); val cb = typeColor(b.types.firstOrNull())
+    val ca = typeColor(a.types.firstOrNull())
+    var cb = typeColor(b.types.firstOrNull())
+    if (a.types.firstOrNull() == b.types.firstOrNull()) cb = if (b.types.size > 1) typeColor(b.types[1]) else androidx.compose.ui.graphics.lerp(cb, Color(0xFFD9B83A), 0.6f)
     BoxWithConstraints(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))) {
         val w = maxWidth; val h = maxHeight
         Canvas(Modifier.fillMaxSize()) {
@@ -390,21 +511,23 @@ private fun VsScene(run: Tourney.Run, d: Tourney.Duel, roundName: String, reveal
             drawPath(Path().apply { moveTo(0f, 0f); lineTo(x + skew, 0f); lineTo(x - skew, size.height); lineTo(0f, size.height); close() }, Brush.verticalGradient(listOf(ca.copy(alpha = 0.95f), ca.copy(alpha = 0.55f))))
             drawPath(Path().apply { moveTo(x + skew + 14f, 0f); lineTo(size.width, 0f); lineTo(size.width, size.height); lineTo(x - skew + 14f, size.height); close() }, Brush.verticalGradient(listOf(cb.copy(alpha = 0.95f), cb.copy(alpha = 0.55f))))
         }
-        val spr = minOf(w * 0.42f, h * 0.55f)
-        Box(Modifier.align(Alignment.CenterStart).padding(start = w * 0.04f, bottom = h * 0.12f)) { PokeSprite(a.dex, spr) }
-        Box(Modifier.align(Alignment.CenterEnd).padding(end = w * 0.04f, bottom = h * 0.12f)) { PokeSprite(b.dex, spr) }
-        Text("VS", color = Color.White, fontFamily = DockStyles.Minecraft, fontSize = 34.sp, fontWeight = FontWeight.Black, modifier = Modifier.align(Alignment.Center).padding(bottom = h * 0.12f))
+        val spr = minOf(w * 0.40f, h * 0.62f) * 1.25f
+        Box(Modifier.align(Alignment.TopStart).padding(start = w * 0.05f, top = h * 0.06f)) { PokeSprite(a.dex, spr) }
+        Box(Modifier.align(Alignment.TopEnd).padding(end = w * 0.05f, top = h * 0.06f)) { PokeSprite(b.dex, spr) }
+        Text("VS", color = Color.White, fontFamily = DockStyles.Minecraft, fontSize = 40.sp, fontWeight = FontWeight.Black, modifier = Modifier.align(Alignment.Center).padding(bottom = h * 0.12f))
         Text("Ronda $roundName", color = Color(0xFF3A2A00), fontWeight = FontWeight.Black, fontSize = 13.sp,
             modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp).clip(RoundedCornerShape(10.dp)).background(Gold).padding(horizontal = 14.dp, vertical = 4.dp))
         for (side in 0..1) {
             val mon = if (side == 0) a else b
+            val mv = if (side == 0) d.ma else d.mb
             Column(Modifier.align(if (side == 0) Alignment.BottomStart else Alignment.BottomEnd).padding(10.dp).width(w * 0.46f), horizontalAlignment = if (side == 0) Alignment.Start else Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text("PROBABILIDAD DE GANAR", color = Color.White.copy(alpha = 0.8f), fontSize = 8.sp, fontWeight = FontWeight.Bold)
                 Text(if (revealed) pct(if (side == 0) d.pA else 1 - d.pA) else "?", color = Color.White, fontFamily = DockStyles.Minecraft, fontSize = 18.sp)
-                Text(Species.name(mon.dex), color = Color.White, fontWeight = FontWeight.Black, fontSize = 22.sp, maxLines = 1)
+                Text(Species.name(mon.dex), color = Color.White, fontWeight = FontWeight.Black, fontSize = 24.sp, maxLines = 1)
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { mon.types.forEach { TypeChip(it, small = true) } }
-                Text(Tourney.moves(mon).joinToString(" · "), color = Color.White.copy(alpha = 0.9f), fontSize = 10.sp, maxLines = 1,
-                    modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Color(0x99000000)).padding(horizontal = 8.dp, vertical = 4.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    mv.forEach { m -> Text(m.name, color = Color.White, fontSize = 8.sp, maxLines = 1, modifier = Modifier.clip(RoundedCornerShape(5.dp)).background(typeColor(m.type).copy(alpha = 0.55f)).padding(horizontal = 4.dp, vertical = 2.dp)) }
+                }
             }
         }
     }
@@ -429,19 +552,25 @@ private fun HpBox(name: String, types: List<String>, hp: Int, max: Int, showNumb
     }
 }
 
-/** Combate en el estadio pixelado: público, césped, plataformas, cajas de PS y barra de mensajes. */
+/** Combate en el estadio pixelado: público, césped, plataformas, cajas de PS, animación del ataque y barra de mensajes. */
 @Composable
-private fun BattleScene(run: Tourney.Run, d: Tourney.Duel, hpA: Int, hpB: Int, msg: String, popup: String, popEff: String, hitSide: Int, shake: Animatable<Float, *>) {
+private fun BattleScene(
+    run: Tourney.Run, d: Tourney.Duel, hpA: Int, hpB: Int, msg: String, popup: String, popEff: String, hitSide: Int, shake: Animatable<Float, *>,
+    fx: Animatable<Float, *>, fxOn: Boolean, fxType: String, fxSide: Int,
+) {
     val a = run.field[d.a]; val b = run.field[d.b]
     BoxWithConstraints(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))) {
         val w = maxWidth; val h = maxHeight
         Canvas(Modifier.fillMaxSize()) {
             val W = size.width; val H = size.height
             drawRect(Brush.verticalGradient(listOf(Color(0xFF8CCBF5), Color(0xFFCDEBFF)), 0f, H * 0.3f))
-            drawRect(Color.White, Offset(W * 0.6f, H * 0.07f), Size(W * 0.16f, H * 0.03f))
-            // público: mosaico rosa / amarillo
+            // nubes pixeladas
+            for ((cx, cy) in listOf(0.62f to 0.07f, 0.12f to 0.12f, 0.35f to 0.04f)) {
+                val x0 = W * cx; val y0 = H * cy; val u = W * 0.012f
+                drawRect(Color.White, Offset(x0, y0), Size(u * 14, u * 2)); drawRect(Color.White, Offset(x0 + u * 2, y0 - u * 2), Size(u * 9, u * 2)); drawRect(Color(0xFFDCEBFA), Offset(x0 + u * 1, y0 + u * 2), Size(u * 12, u))
+            }
             val rnd = java.util.Random(11)
-            val top = H * 0.26f; val bot = H * 0.46f
+            val top = H * 0.22f; val bot = H * 0.42f
             drawRect(Color(0xFF1F2440), Offset(0f, top), Size(W, bot - top))
             val cs = 8f
             var y = top
@@ -459,40 +588,48 @@ private fun BattleScene(run: Tourney.Run, d: Tourney.Duel, hpA: Int, hpB: Int, m
             drawRect(Color(0xFF58C84A), Offset(0f, gy), Size(W, H - gy))
             var sy = gy; var alt = false
             while (sy < H) { if (alt) drawRect(Color(0xFF4DBA40), Offset(0f, sy), Size(W, H * 0.06f)); sy += H * 0.06f; alt = !alt }
-            drawCircle(Color(0x88FFFFFF), H * 0.1f, Offset(W * 0.5f, H * 0.66f), style = androidx.compose.ui.graphics.drawscope.Stroke(3f))
+            drawCircle(Color(0x88FFFFFF), H * 0.1f, Offset(W * 0.5f, H * 0.64f), style = Stroke(3f))
             fun plat(cx: Float, cy: Float, rx: Float, ry: Float, edge: Color) {
                 drawOval(edge, Offset(cx - rx, cy - ry + 4f), Size(rx * 2, ry * 2))
                 drawOval(Color(0xFFEFE9C8), Offset(cx - rx, cy - ry), Size(rx * 2, ry * 2))
             }
-            plat(W * 0.70f, H * 0.58f, W * 0.17f, H * 0.032f, Color(0xFFC9A227))
-            plat(W * 0.27f, H * 0.80f, W * 0.22f, H * 0.045f, Color(0xFF8E2A3B))
+            plat(W * 0.70f, H * 0.56f, W * 0.17f, H * 0.032f, Color(0xFFC9A227))
+            plat(W * 0.27f, H * 0.77f, W * 0.22f, H * 0.045f, Color(0xFF8E2A3B))
         }
-        val sb = minOf(w * 0.3f, h * 0.34f); val sa = minOf(w * 0.36f, h * 0.42f)
+        Text("MUNDIAL DE ${Tourney.regions[run.region].name.uppercase()}  -  ${Species.name(a.dex).uppercase()} VS ${Species.name(b.dex).uppercase()}  -  ¡SUERTE A TODOS!", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+            modifier = Modifier.align(Alignment.TopStart).offset(y = h * 0.42f).fillMaxWidth().background(Color(0xFF111522)).padding(horizontal = 8.dp, vertical = 2.dp))
+        val sb = minOf(w * 0.34f, h * 0.42f); val sa = minOf(w * 0.40f, h * 0.50f)
+        val contact = fxType in CONTACT
         @Composable
-        fun Sprite(mon: Tourney.Mon, size: Dp, cx: Dp, cy: Dp, side: Int, dir: Float) {
+        fun Sprite(mon: Tourney.Mon, size: Dp, cx: Dp, feet: Dp, side: Int, dir: Float) {
             Box(
-                Modifier.offset(x = cx - size / 2, y = cy - size).graphicsLayer {
+                Modifier.offset(x = cx - size / 2, y = feet - size + size * 0.14f).graphicsLayer {
                     val s = shake.value
-                    translationX = if (hitSide == 1 - side) s * 10f * kotlin.math.sin(s * 40f) else if (hitSide == side) s * 30f * dir else 0f
+                    var tx = if (hitSide == 1 - side) s * 10f * kotlin.math.sin(s * 40f) else if (hitSide == side) s * 30f * dir else 0f
+                    if (fxOn && fxSide == side && contact) tx += dir * 70f * kotlin.math.sin(fx.value * 3.14f)
+                    translationX = tx
                     alpha = if (hitSide == 1 - side) 1f - 0.5f * s else 1f
                 },
             ) { PokeSprite(mon.dex, size) }
         }
-        Sprite(b, sb, w * 0.70f, h * 0.575f, 1, -1f)
-        Sprite(a, sa, w * 0.27f, h * 0.79f, 0, 1f)
+        Sprite(b, sb, w * 0.70f, h * 0.56f, 1, -1f)
+        Sprite(a, sa, w * 0.27f, h * 0.77f, 0, 1f)
+        if (fxOn) Canvas(Modifier.fillMaxSize()) {
+            val W = size.width; val H = size.height
+            val aPos = Offset(W * 0.27f, H * 0.60f); val bPos = Offset(W * 0.70f, H * 0.40f)
+            drawMoveFx(fxType, fx.value, if (fxSide == 0) aPos else bPos, if (fxSide == 0) bPos else aPos)
+        }
         HpBox(Species.name(b.dex), b.types, hpB, d.max1, false, Modifier.align(Alignment.TopStart).padding(8.dp))
-        HpBox(Species.name(a.dex), a.types, hpA, d.max0, true, Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = h * 0.20f))
-        if (popup.isNotEmpty()) {
+        HpBox(Species.name(a.dex), a.types, hpA, d.max0, true, Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = h * 0.16f + 6.dp))
+        if (popup.isNotEmpty() || popEff.isNotEmpty()) {
             val vx = if (hitSide == 0) w * 0.70f else w * 0.27f
-            val vy = if (hitSide == 0) h * 0.38f else h * 0.55f
-            Column(Modifier.offset(x = vx - 40.dp, y = vy - 30.dp).width(80.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(popup, color = Color.White, fontFamily = DockStyles.Minecraft, fontSize = 30.sp, fontWeight = FontWeight.Black)
+            val vy = if (hitSide == 0) h * 0.30f else h * 0.50f
+            Column(Modifier.offset(x = vx - 50.dp, y = vy - 30.dp).width(100.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                if (popup.isNotEmpty()) Text(popup, color = Color.White, fontFamily = DockStyles.Minecraft, fontSize = 32.sp, fontWeight = FontWeight.Black)
                 if (popEff.isNotEmpty()) Text(popEff, color = Gold, fontWeight = FontWeight.Black, fontSize = 13.sp, textAlign = TextAlign.Center)
             }
         }
-        Text("MUNDIAL DE ${Tourney.regions[run.region].name.uppercase()} ◆ ${Species.name(a.dex).uppercase()} VS ${Species.name(b.dex).uppercase()} ◆ ¡SUERTE A TODOS!", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1,
-            modifier = Modifier.align(Alignment.TopStart).offset(y = h * 0.455f).fillMaxWidth().background(Color(0xFF111522)).padding(horizontal = 8.dp, vertical = 2.dp))
-        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(h * 0.16f).background(Color(0xFF263A63)).padding(horizontal = 14.dp), contentAlignment = Alignment.CenterStart) {
+        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(h * 0.14f).background(Color(0xFF263A63)).padding(horizontal = 14.dp), contentAlignment = Alignment.CenterStart) {
             Text(msg, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 2)
         }
     }
@@ -507,50 +644,101 @@ private fun StatRow(name: String, color: Color, value: Int, hot: Boolean, struck
         Text(name, color = color, fontSize = 10.sp, modifier = Modifier.width(54.dp), maxLines = 1)
         Box(Modifier.weight(1f).height(5.dp).clip(RoundedCornerShape(3.dp)).background(Color(0xFF080C20))) { Box(Modifier.fillMaxHeight().fillMaxWidth((value / 255f).coerceIn(0.04f, 1f)).background(color)) }
         Text("$value", color = color, fontSize = 12.sp, fontWeight = FontWeight.Black, modifier = Modifier.width(28.dp), textAlign = TextAlign.End)
-        if (tag != null) Text(tag, color = Gold, fontSize = 7.sp, fontWeight = FontWeight.Black, maxLines = 2, modifier = Modifier.width(34.dp))
+        if (tag != null) Text(tag, color = Gold, fontSize = 7.sp, fontWeight = FontWeight.Black, maxLines = 2, modifier = Modifier.width(40.dp))
     }
 }
 
-/** "X le roba a Y": dos tarjetas de estadísticas, la robada resaltada. */
+@Composable
+private fun MoveTile(m: Tourney.Move, hot: Boolean, struck: Boolean, tag: String?, modifier: Modifier = Modifier) {
+    Row(
+        modifier.clip(RoundedCornerShape(6.dp)).background(Color(0xFF0E1431)).border(if (hot) 1.dp else 0.dp, if (hot) Gold else Color.Transparent, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 3.dp).alpha(if (struck) 0.45f else 1f),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Box(Modifier.size(10.dp).clip(RoundedCornerShape(3.dp)).background(typeColor(m.type)))
+        Text(m.name, color = Color.White, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        if (tag != null) Text(tag, color = Gold, fontSize = 8.sp, fontWeight = FontWeight.Black)
+        Text("${m.power}", color = Color(0xFF9FB0D8), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+/** "X le roba a Y": tarjetas de estadísticas y movimientos con la animación del robo, y los cuadros de resumen. */
 @Composable
 private fun StealScene(run: Tourney.Run, d: Tourney.Duel) {
     val w = run.field[d.winner]; val l = run.field[d.loser]
-    val wStats = if (d.winner == d.a) d.sa else d.sb
-    val lStats = if (d.winner == d.a) d.sb else d.sa
+    val winSide = if (d.winner == d.a) 0 else 1
+    val wStats = if (winSide == 0) d.sa else d.sb
+    val lStats = if (winSide == 0) d.sb else d.sa
+    val wMoves = if (winSide == 0) d.ma else d.mb
+    val lMoves = if (winSide == 0) d.mb else d.ma
+    val t = remember(d) { Animatable(0f) }
+    LaunchedEffect(d) { delay(700); t.animateTo(1f, tween(1100)) }
+    val sumBefore = wStats.sum()
+    val diff = if (d.stat >= 0) d.value - wStats[d.stat] else 0
+    val wName = Species.name(w.dex); val lName = Species.name(l.dex)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(
-            if (d.stat >= 0) "${Species.name(w.dex)} le roba a ${Species.name(l.dex)}" else "${Species.name(w.dex)} gana, pero no hay nada que robar",
-            color = Color.White, fontWeight = FontWeight.Black, fontSize = 16.sp, textAlign = TextAlign.Center,
-        )
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (side in 0..1) {
-                val mon = if (side == 0) l else w
-                val win = side == 1
-                val stats = if (win) wStats else lStats
-                Column(
-                    Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(Panel).border(if (win) 2.dp else 1.dp, if (win) Gold else Edge, RoundedCornerShape(12.dp)).padding(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        PokeSprite(mon.dex, 52.dp)
-                        Column {
-                            Text(Species.name(mon.dex), color = Color.White, fontWeight = FontWeight.Black, fontSize = 15.sp, maxLines = 1)
-                            Text(if (win) "Ganó y elige" else "Eliminado", color = Color(0xFF9FB0D8), fontSize = 10.sp)
+        Text(if (d.stat >= 0) "$wName le roba a $lName" else "$wName gana, pero no hay nada que robar", color = Color.White, fontWeight = FontWeight.Black, fontSize = 16.sp, textAlign = TextAlign.Center)
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val bw = maxWidth
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (side in 0..1) {
+                    val mon = if (side == 0) l else w
+                    val win = side == 1
+                    val stats = if (win) wStats else lStats
+                    val moves = if (win) wMoves else lMoves
+                    Column(
+                        Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(Panel).border(if (win) 2.dp else 1.dp, if (win) Gold else Edge, RoundedCornerShape(12.dp)).padding(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            PokeSprite(mon.dex, 64.dp)
+                            Column {
+                                Text(Species.name(mon.dex), color = Color.White, fontWeight = FontWeight.Black, fontSize = 15.sp, maxLines = 1)
+                                Text(if (win) "Ganó y elige" else "Eliminado", color = Color(0xFF9FB0D8), fontSize = 10.sp)
+                                Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) { mon.types.forEach { TypeChip(it, small = true) } }
+                            }
                         }
-                    }
-                    for (k in 0..5) {
-                        val stolenHere = d.stat == k
-                        val v = if (win && stolenHere) d.value else stats[k]
-                        StatRow(Tourney.STAT_ES[k], STAT_COL[k], v, stolenHere, stolenHere && !win, if (win && stolenHere) "ROBADA de ${Species.name(l.dex)}" else null)
-                    }
-                    Spacer(Modifier.height(2.dp))
-                    Tourney.moves(mon).forEach { mv ->
-                        Text(mv, color = Color.White, fontSize = 10.sp, maxLines = 1, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(Color(0xFF0E1431)).padding(horizontal = 6.dp, vertical = 3.dp))
+                        for (k in 0..5) {
+                            val here = d.stat == k
+                            val v = if (win && here) (wStats[k] + (diff * t.value).toInt()) else stats[k]
+                            StatRow(Tourney.STAT_ES[k], STAT_COL[k], v, here, here && !win, if (win && here) "ROBADA de $lName" else null)
+                        }
+                        Spacer(Modifier.height(2.dp))
+                        moves.forEach { mv ->
+                            val isNew = win && d.stolenMove === mv
+                            val taken = !win && d.stolenMove?.name == mv.name
+                            MoveTile(mv, hot = isNew || taken, struck = false, tag = if (isNew) "NUEVO" else if (taken) "ROBADO" else null, modifier = Modifier.fillMaxWidth())
+                        }
+                        if (win && d.stolenMove != null && d.droppedMove != null) MoveTile(d.droppedMove, hot = false, struck = true, tag = "SUELTA", modifier = Modifier.fillMaxWidth())
                     }
                 }
             }
+            // la estadística "vuela" de la tarjeta del eliminado a la del ganador
+            if (d.stat >= 0 && t.value in 0.02f..0.98f) {
+                Text("+$diff ${Tourney.STAT_ES[d.stat].uppercase()}", color = Color(0xFF3A2A00), fontWeight = FontWeight.Black, fontSize = 13.sp,
+                    modifier = Modifier.offset(x = bw * (0.22f + 0.56f * t.value) - 40.dp, y = 150.dp - (40f * kotlin.math.sin(t.value * 3.14f)).dp).clip(RoundedCornerShape(50)).background(Gold).padding(horizontal = 10.dp, vertical = 4.dp))
+            }
         }
-        if (d.stat >= 0) Text("${Tourney.STAT_ES[d.stat]}: ${wStats[d.stat]} → ${d.value}", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        // cuadros de resumen
+        Row(Modifier.fillMaxWidth().alpha(t.value), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(Panel).border(1.dp, Edge, RoundedCornerShape(10.dp)).padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("ESTADÍSTICA ROBADA", color = Color(0xFF9FB0D8), fontSize = 8.sp, fontWeight = FontWeight.Black)
+                if (d.stat >= 0) {
+                    Text("${Tourney.STAT_ES[d.stat]}:  ${wStats[d.stat]} → ${d.value}  (+$diff)", color = Gold, fontSize = 14.sp, fontWeight = FontWeight.Black)
+                    Text("Suma de estadísticas:  $sumBefore → ${sumBefore + diff}", color = Color.White, fontSize = 11.sp)
+                } else Text("Ninguna le sirve", color = Color.White, fontSize = 12.sp)
+            }
+            Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(Panel).border(1.dp, Edge, RoundedCornerShape(10.dp)).padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("MOVIMIENTO ROBADO", color = Color(0xFF9FB0D8), fontSize = 8.sp, fontWeight = FontWeight.Black)
+                if (d.stolenMove != null) {
+                    Text("${d.stolenMove.name}  (${d.stolenMove.power})", color = Gold, fontSize = 14.sp, fontWeight = FontWeight.Black)
+                    Text("Sustituye a ${d.droppedMove?.name ?: "—"}", color = Color.White, fontSize = 11.sp)
+                } else Text("Ninguno le sirve, no toma ninguno", color = Color.White, fontSize = 12.sp)
+            }
+            Column(Modifier.weight(1.3f).clip(RoundedCornerShape(10.dp)).background(Panel).border(1.dp, Edge, RoundedCornerShape(10.dp)).padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("CÓMO GANÓ", color = Color(0xFF9FB0D8), fontSize = 8.sp, fontWeight = FontWeight.Black)
+                Text(howText(run, d), color = Color.White, fontSize = 11.sp)
+            }
+        }
     }
 }
 
