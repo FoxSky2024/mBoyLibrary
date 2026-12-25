@@ -1,3 +1,9 @@
+## 1.50.0
+- Torneo: solo formas finales (sin pre-evoluciones) y cada Pokémon usa solo movimientos que de verdad puede aprender (datos de PokeAPI); al ganar puede robar un movimiento aunque no lo aprenda
+- Habilidades (Levitación, Intimidación, Poder Puro, Absorbe Agua, Gruesa, Clima...) que se muestran y afectan al combate
+- Combate real a nivel 50: fórmula oficial de estadísticas y daño, prioridad, golpes múltiples, retroceso, absorción, amedrentar, críticos x2
+- Escenario negro con un letrero LED que corre de izquierda a derecha con «quién vs quién»
+
 ## 1.49.0
 - Torneo igual al del video: 63 participantes, Previa de 62 (31 combates) y el cabeza de serie entra directo al cuadro de 32; rondas Previa, 16avos, Octavos, Cuartos, Semis y Final
 - Enfrentamientos como tarjetas con degradado por tipos, VS, probabilidades al jugarse, «stat robada» y «ataque robado»

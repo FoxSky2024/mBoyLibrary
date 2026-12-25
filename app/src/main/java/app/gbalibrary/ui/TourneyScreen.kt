@@ -2,6 +2,14 @@ package app.gbalibrary.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -232,20 +240,30 @@ private fun TourneyShow(run: Tourney.Run, picks: Map<Int, Int>, onExit: () -> Un
         listRound = r; duel = d; revealed = false; popup = ""; popEff = ""; hitSide = -1
         scene = 1; w(2400)
         scene = 2; hpA = d.max0; hpB = d.max1
-        msg = "¡${nm(d.b)} sale a la cancha!"; w(1100)
-        msg = "¡${nm(d.a)} sale a la cancha!"; w(1100)
+        fun fmt(s: String) = s.replace("{0}", nm(d.a)).replace("{1}", nm(d.b))
+        val abA = run.field[d.a].abilityEs; val abB = run.field[d.b].abilityEs
+        msg = "¡${nm(d.b)}${if (abB.isNotEmpty()) " ($abB)" else ""} sale a la cancha!"; w(1100)
+        msg = "¡${nm(d.a)}${if (abA.isNotEmpty()) " ($abA)" else ""} sale a la cancha!"; w(1100)
+        for (n in d.intro) { msg = fmt(n); w(1500) }
         for (h in d.hits) {
             val who = if (h.side == 0) d.a else d.b
+            if (h.skip != null) {
+                msg = fmt(h.skip); popup = ""; popEff = ""; w(900)
+                hpA = h.hp0; hpB = h.hp1; w(800)
+                continue
+            }
             msg = "¡${nm(who)} usó ${h.move.name}!"; popup = ""; popEff = ""; w(650)
             fxType = h.move.type; fxSide = h.side; fxTick++
             w(760)
             hitSide = h.side; hpA = h.hp0; hpB = h.hp1
             if (h.miss) { popup = ""; popEff = "¡Falló!" } else {
-                popup = "${h.dmg}"
+                popup = if (h.dmg > 0) "${h.dmg}" else ""
                 popEff = when { h.eff == 0.0 -> "No afecta"; h.eff >= 2.0 -> "Muy eficaz"; h.eff <= 0.5 -> "Poco eficaz"; h.crit -> "¡Golpe crítico!"; else -> "" }
-                hitTick++
+                if (h.crit && h.eff in 0.6..1.9) popEff = "¡Golpe crítico!"
+                if (h.dmg > 0) hitTick++
             }
             w(900)
+            for (n in h.notes) { msg = fmt(n); w(1500) }
         }
         popup = ""; popEff = ""; hitSide = -1
         msg = "¡${nm(d.loser)} no puede continuar!"; w(1300)
@@ -337,16 +355,17 @@ private fun TourneyShow(run: Tourney.Run, picks: Map<Int, Int>, onExit: () -> Un
 private fun duelAt(run: Tourney.Run, i: Int): Tourney.Duel { val r = Tourney.roundOf(i); return run.rounds[r][i - Tourney.ROUND_OFFSET[r]] }
 private fun roundLabel(r: Int) = if (r == 0) "Ronda previa" else "Ronda de ${Tourney.ROUND_NAMES[r]}"
 
-private fun moveNote(m: Tourney.Move) = when {
-    m.power >= 120 -> "mucha potencia"
-    m.acc < 100 -> "${m.acc}% de precisión"
-    m.type == "fire" -> "10% quemar"
-    m.type == "ice" -> "10% congelar"
-    m.type == "electric" -> "10% paralizar"
-    m.type == "poison" -> "30% envenenar"
-    m.type == "psychic" -> "10% bajar Def. esp."
-    m.type == "rock" -> "30% amedrentar"
-    else -> "sin efectos"
+private fun moveNote(m: Tourney.Move): String {
+    val l = ArrayList<String>()
+    if (m.prio > 0) l.add("prioridad +${m.prio}")
+    if (m.hitsMax > 1) l.add("${m.hitsMin}-${m.hitsMax} golpes")
+    if (m.drain > 0) l.add("absorbe PS")
+    if (m.drain < 0) l.add("retroceso")
+    if (m.flinch > 0) l.add("${m.flinch}% amedrentar")
+    if (m.crit > 0) l.add("crítico alto")
+    if (m.acc < 100) l.add("${m.acc}% precisión")
+    if (m.power >= 120) l.add("mucha potencia")
+    return if (l.isEmpty()) (if (m.physical) "físico" else "especial") else l.take(2).joinToString(" · ")
 }
 
 @Composable
@@ -679,7 +698,7 @@ private fun VsScene(run: Tourney.Run, d: Tourney.Duel, roundName: String, reveal
 }
 
 @Composable
-private fun HpBox(name: String, types: List<String>, hp: Int, max: Int, showNumbers: Boolean, modifier: Modifier) {
+private fun HpBox(name: String, types: List<String>, ability: String, hp: Int, max: Int, showNumbers: Boolean, modifier: Modifier) {
     val shown by animateIntAsState(hp, tween(450), label = "hp")
     val f = (shown.toFloat() / max).coerceIn(0f, 1f)
     Column(modifier.width(150.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFFF7F7F2)).border(2.dp, Color(0xFF2C3550), RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 5.dp)) {
@@ -687,6 +706,7 @@ private fun HpBox(name: String, types: List<String>, hp: Int, max: Int, showNumb
             Text(name, color = Color(0xFF1B2238), fontWeight = FontWeight.Black, fontSize = 13.sp, maxLines = 1, modifier = Modifier.weight(1f), overflow = TextOverflow.Ellipsis)
             types.forEach { Box(Modifier.padding(start = 3.dp).size(10.dp).clip(RoundedCornerShape(3.dp)).background(typeColor(it))) }
         }
+        if (ability.isNotEmpty()) Text(ability, color = Color(0xFF5A6A8A), fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("PS", color = Color(0xFFE0A21B), fontSize = 9.sp, fontWeight = FontWeight.Black)
             Box(Modifier.padding(start = 4.dp).weight(1f).height(7.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xFF3A4254))) {
@@ -708,41 +728,24 @@ private fun BattleScene(
         val w = maxWidth; val h = maxHeight
         Canvas(Modifier.fillMaxSize()) {
             val W = size.width; val H = size.height
-            drawRect(Brush.verticalGradient(listOf(Color(0xFF8CCBF5), Color(0xFFCDEBFF)), 0f, H * 0.3f))
-            // nubes pixeladas
-            for ((cx, cy) in listOf(0.62f to 0.07f, 0.12f to 0.12f, 0.35f to 0.04f)) {
-                val x0 = W * cx; val y0 = H * cy; val u = W * 0.012f
-                drawRect(Color.White, Offset(x0, y0), Size(u * 14, u * 2)); drawRect(Color.White, Offset(x0 + u * 2, y0 - u * 2), Size(u * 9, u * 2)); drawRect(Color(0xFFDCEBFA), Offset(x0 + u * 1, y0 + u * 2), Size(u * 12, u))
+            drawRect(Color.Black)
+            fun plat(cx: Float, cy: Float, rx: Float, ry: Float) {
+                drawOval(Color(0xFF1E2230), Offset(cx - rx, cy - ry + 4f), Size(rx * 2, ry * 2))
+                drawOval(Color(0xFF0E1018), Offset(cx - rx, cy - ry), Size(rx * 2, ry * 2))
             }
-            val rnd = java.util.Random(11)
-            val top = H * 0.22f; val bot = H * 0.42f
-            drawRect(Color(0xFF1F2440), Offset(0f, top), Size(W, bot - top))
-            val cs = 8f
-            var y = top
-            while (y < bot) {
-                var x = 0f
-                while (x < W) {
-                    val yellow = x > W * 0.62f
-                    val pal = if (yellow) listOf(Color(0xFFD8D83A), Color(0xFFF2F26A), Color(0xFF8A8A24), Color(0xFFFFFFFF)) else listOf(Color(0xFFE0506A), Color(0xFFF58AA0), Color(0xFFFFFFFF), Color(0xFF3A3F6A))
-                    drawRect(pal[rnd.nextInt(pal.size)], Offset(x, y), Size(cs - 1f, cs - 1f)); x += cs
-                }
-                y += cs
-            }
-            drawRect(Color(0xFF111522), Offset(0f, bot), Size(W, H * 0.04f))
-            val gy = bot + H * 0.04f
-            drawRect(Color(0xFF58C84A), Offset(0f, gy), Size(W, H - gy))
-            var sy = gy; var alt = false
-            while (sy < H) { if (alt) drawRect(Color(0xFF4DBA40), Offset(0f, sy), Size(W, H * 0.06f)); sy += H * 0.06f; alt = !alt }
-            drawCircle(Color(0x88FFFFFF), H * 0.1f, Offset(W * 0.5f, H * 0.64f), style = Stroke(3f))
-            fun plat(cx: Float, cy: Float, rx: Float, ry: Float, edge: Color) {
-                drawOval(edge, Offset(cx - rx, cy - ry + 4f), Size(rx * 2, ry * 2))
-                drawOval(Color(0xFFEFE9C8), Offset(cx - rx, cy - ry), Size(rx * 2, ry * 2))
-            }
-            plat(W * 0.70f, H * 0.56f, W * 0.17f, H * 0.032f, Color(0xFFC9A227))
-            plat(W * 0.27f, H * 0.77f, W * 0.22f, H * 0.045f, Color(0xFF8E2A3B))
+            plat(W * 0.70f, H * 0.56f, W * 0.17f, H * 0.032f)
+            plat(W * 0.27f, H * 0.77f, W * 0.22f, H * 0.045f)
         }
-        Text("MUNDIAL DE ${Tourney.regions[run.region].name.uppercase()}  -  ${Species.name(a.dex).uppercase()} VS ${Species.name(b.dex).uppercase()}  -  ¡SUERTE A TODOS!", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1,
-            modifier = Modifier.align(Alignment.TopStart).offset(y = h * 0.42f).fillMaxWidth().background(Color(0xFF111522)).padding(horizontal = 8.dp, vertical = 2.dp))
+        // letrero LED: el texto "quién vs quién" corre de izquierda a derecha
+        val ledText = "MUNDIAL DE ${Tourney.regions[run.region].name.uppercase()}   ★   ${Species.name(a.dex).uppercase()}  VS  ${Species.name(b.dex).uppercase()}   ★   ¡SUERTE A TODOS!   ★   "
+        val led = rememberInfiniteTransition(label = "led")
+        val ledP by led.animateFloat(0f, 1f, infiniteRepeatable(tween(9000, easing = LinearEasing)), label = "ledp")
+        var ledW by remember { mutableIntStateOf(1) }
+        Box(Modifier.align(Alignment.TopStart).offset(y = h * 0.42f).fillMaxWidth().height(22.dp).background(Color.Black).border(1.dp, Color(0xFF3A2A00)).clipToBounds()) {
+            Text(ledText.repeat(6), color = Color(0xFFFFB000), fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false,
+                modifier = Modifier.wrapContentWidth(Alignment.Start, unbounded = true).onSizeChanged { ledW = (it.width / 6).coerceAtLeast(1) }
+                    .graphicsLayer { translationX = -ledW * 3f + ledW * ledP }.align(Alignment.CenterStart))
+        }
         val sb = minOf(w * 0.34f, h * 0.42f); val sa = minOf(w * 0.40f, h * 0.50f)
         val contact = fxType in CONTACT
         @Composable
@@ -764,8 +767,8 @@ private fun BattleScene(
             val aPos = Offset(W * 0.27f, H * 0.60f); val bPos = Offset(W * 0.70f, H * 0.40f)
             drawMoveFx(fxType, fx.value, if (fxSide == 0) aPos else bPos, if (fxSide == 0) bPos else aPos)
         }
-        HpBox(Species.name(b.dex), b.types, hpB, d.max1, false, Modifier.align(Alignment.TopStart).padding(8.dp))
-        HpBox(Species.name(a.dex), a.types, hpA, d.max0, true, Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = h * 0.16f + 6.dp))
+        HpBox(Species.name(b.dex), b.types, b.abilityEs, hpB, d.max1, false, Modifier.align(Alignment.TopStart).padding(8.dp))
+        HpBox(Species.name(a.dex), a.types, a.abilityEs, hpA, d.max0, true, Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = h * 0.16f + 6.dp))
         if (popup.isNotEmpty() || popEff.isNotEmpty()) {
             val vx = if (hitSide == 0) w * 0.70f else w * 0.27f
             val vy = if (hitSide == 0) h * 0.30f else h * 0.50f
