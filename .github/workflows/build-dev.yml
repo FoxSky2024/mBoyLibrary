@@ -47,6 +47,19 @@ jobs:
           seq 1 386 | xargs -P 16 -I{} sh -c 'curl -fsSL --retry 2 "https://raw.githubusercontent.com/PokeAPI/api-data/master/data/api/v2/pokemon/{}/index.json" | jq -r "[.id, (.stats|map(.base_stat)|join(\",\")), (.types|map(.type.name)|join(\"/\")), .height, .weight]|join(\";\")" > /tmp/pd/{}.txt || rm -f /tmp/pd/{}.txt'
           cat /tmp/pd/*.txt | sort -n > app/src/main/assets/pokedata.txt
           echo "Especies: $(wc -l < app/src/main/assets/pokedata.txt)"; head -3 app/src/main/assets/pokedata.txt
+      - name: Descargar movimientos, habilidades y evoluciones (PokeAPI)
+        continue-on-error: true
+        run: |
+          mkdir -p app/src/main/assets /tmp/pm /tmp/mv /tmp/ab /tmp/sp
+          seq 1 386 | xargs -P 16 -I{} sh -c 'curl -fsSL --retry 2 "https://raw.githubusercontent.com/PokeAPI/api-data/master/data/api/v2/pokemon/{}/index.json" | jq -r "[.id, ([.moves[] | select(any(.version_group_details[]; .version_group.name|IN(\"red-blue\",\"yellow\",\"gold-silver\",\"crystal\",\"ruby-sapphire\",\"emerald\",\"firered-leafgreen\"))) | .move.name] | join(\",\")), ([.abilities[] | select(.is_hidden==false) | (.ability.url|split(\"/\")|.[-2]) + \":\" + .ability.name] | join(\",\"))] | join(\";\")" > /tmp/pm/{}.txt || rm -f /tmp/pm/{}.txt'
+          cat /tmp/pm/*.txt | sort -t';' -k1,1n > app/src/main/assets/pokemoves.txt
+          seq 1 354 | xargs -P 16 -I{} sh -c 'curl -fsSL --retry 2 "https://raw.githubusercontent.com/PokeAPI/api-data/master/data/api/v2/move/{}/index.json" | jq -r "[.name, ((.names[]|select(.language.name==\"es\")|.name) // .name), .type.name, (.power // 0), (.accuracy // 100), .priority, (.meta.drain // 0), (.meta.min_hits // 1), (.meta.max_hits // 1), (.meta.crit_rate // 0), (.meta.flinch_chance // 0)] | join(\";\")" > /tmp/mv/{}.txt || rm -f /tmp/mv/{}.txt'
+          cat /tmp/mv/*.txt > app/src/main/assets/moves3.txt
+          seq 1 76 | xargs -P 16 -I{} sh -c 'curl -fsSL --retry 2 "https://raw.githubusercontent.com/PokeAPI/api-data/master/data/api/v2/ability/{}/index.json" | jq -r "[.name, ((.names[]|select(.language.name==\"es\")|.name) // .name)] | join(\";\")" > /tmp/ab/{}.txt || rm -f /tmp/ab/{}.txt'
+          cat /tmp/ab/*.txt > app/src/main/assets/abil3.txt
+          seq 1 386 | xargs -P 16 -I{} sh -c 'curl -fsSL --retry 2 "https://raw.githubusercontent.com/PokeAPI/api-data/master/data/api/v2/pokemon-species/{}/index.json" | jq -r "[.id, ((.evolves_from_species.url // \"\") | split(\"/\") | .[-2] // \"\")] | join(\";\")" > /tmp/sp/{}.txt || rm -f /tmp/sp/{}.txt'
+          cat /tmp/sp/*.txt | sort -n > app/src/main/assets/evoparents.txt
+          echo "movs: $(wc -l < app/src/main/assets/pokemoves.txt) $(wc -l < app/src/main/assets/moves3.txt) $(wc -l < app/src/main/assets/abil3.txt) $(wc -l < app/src/main/assets/evoparents.txt)"; head -c 400 app/src/main/assets/pokemoves.txt; head -2 app/src/main/assets/moves3.txt
       - name: Descargar encuentros salvajes (PokeAPI)
         continue-on-error: true
         run: |
