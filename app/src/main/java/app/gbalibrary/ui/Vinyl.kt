@@ -183,7 +183,7 @@ fun VinylOverlay(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun Disc(size: Int, angle: Float, flipY: Float = 0f) {
+internal fun Disc(size: Int, angle: Float, flipY: Float = 0f) {
     val art = Music.art.value
     val accent = LocalPalette.current.accent
     val camera = with(LocalDensity.current) { 12.dp.toPx() * 4f }
