@@ -81,6 +81,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Studio.load(this)
+        Live.load(this)
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(primary = Accent, background = Bg, surface = Panel)) {
                 Surface(Modifier.fillMaxSize(), color = Bg) { StudioApp() }
@@ -92,6 +93,7 @@ class MainActivity : ComponentActivity() {
         super.onPause()
         Studio.saveState(this)
         Studio.backup(this)
+        Live.save(this)
     }
 }
 
@@ -99,7 +101,7 @@ class MainActivity : ComponentActivity() {
 private fun StudioApp() {
     val ctx = LocalContext.current
     var tab by remember { mutableIntStateOf(0) }
-    val tabs = listOf("Inicio", "Pantallas", "Animaciones", "Maqueta", "Orden y notas", "Copias")
+    val tabs = listOf("Inicio", "Pantallas", "En vivo", "Animaciones", "Maqueta", "Orden y notas", "Copias")
 
     // autoguardado en cada cambio y copia de seguridad cada N minutos
     LaunchedEffect(Unit) { while (true) { delay(1200); Studio.tickAutosave(ctx) } }
@@ -113,9 +115,10 @@ private fun StudioApp() {
             when (tab) {
                 0 -> HomeTab()
                 1 -> ScreensTab()
-                2 -> TimelineTab()
-                3 -> MockupTab()
-                4 -> OrderTab()
+                2 -> LiveTab()
+                3 -> TimelineTab()
+                4 -> MockupTab()
+                5 -> OrderTab()
                 else -> BackupsTab()
             }
         }
