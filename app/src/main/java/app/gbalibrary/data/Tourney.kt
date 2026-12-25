@@ -17,13 +17,14 @@ object Tourney {
     val STAT_ES = listOf("PS", "Ataque", "Defensa", "At. esp.", "Def. esp.", "Velocidad")
     val STAKES = listOf(10, 25, 50, 100)
     const val MAX_PICKS = 3
-    const val SIZE = 32
-    val ROUND_NAMES = listOf("16avos", "Octavos", "Cuartos", "Semis", "Final")
-    val ROUND_SIZES = intArrayOf(16, 8, 4, 2, 1)
-    val ROUND_OFFSET = intArrayOf(0, 16, 24, 28, 30)
-    const val TOTAL_MATCHES = 31
+    /** 63 participantes: los 62 más débiles juegan la Previa (31 combates) y el más fuerte entra directo al cuadro de 32. */
+    const val SIZE = 63
+    val ROUND_NAMES = listOf("Previa", "16avos", "Octavos", "Cuartos", "Semis", "Final")
+    val ROUND_SIZES = intArrayOf(31, 16, 8, 4, 2, 1)
+    val ROUND_OFFSET = intArrayOf(0, 31, 47, 55, 59, 61)
+    const val TOTAL_MATCHES = 62
 
-    fun roundOf(match: Int): Int { var r = 0; while (r < 4 && match >= ROUND_OFFSET[r + 1]) r++; return r }
+    fun roundOf(match: Int): Int { var r = 0; while (r < 5 && match >= ROUND_OFFSET[r + 1]) r++; return r }
 
     class Move(val name: String, val type: String, val power: Int, val physical: Boolean, val acc: Int)
 
@@ -198,13 +199,16 @@ object Tourney {
 
     private fun playAll(base: List<Mon>, rnd: Random, withProb: Boolean): Run {
         val field = Array(base.size) { base[it].copy() }
-        var alive = (0 until SIZE).toList()
+        var alive = (0 until SIZE - 1).toList()   // la Previa la juegan todos menos el último (el cabeza de serie)
         val rounds = ArrayList<List<Duel>>()
-        while (alive.size > 1) {
+        var first = true
+        while (true) {
             val ds = ArrayList<Duel>()
             for (k in alive.indices step 2) ds.add(duel(field, alive[k], alive[k + 1], rnd, withProb))
             rounds.add(ds)
             alive = ds.map { it.winner }
+            if (first) { alive = alive + (SIZE - 1); first = false }
+            if (alive.size == 1) break
         }
         return Run(-1, base, rounds, alive[0], DoubleArray(base.size), field.map { it.stats.copyOf() })
     }
@@ -215,10 +219,13 @@ object Tourney {
         val rnd = Random(System.nanoTime())
         val pool = (r.from..r.to).filter { PokeData.get(ctx, it) != null }.shuffled(rnd)
         if (pool.size < SIZE) return null
-        val base = pool.take(SIZE).map { val i = PokeData.get(ctx, it)!!; val st = i.stats.copyOf(); Mon(it, st, i.types, build(i.types, st, rnd)) }
+        val all = pool.take(SIZE).map { val i = PokeData.get(ctx, it)!!; val st = i.stats.copyOf(); Mon(it, st, i.types, build(i.types, st, rnd)) }
+        // el de más estadísticas totales es el cabeza de serie y va al final del campo
+        val top = all.maxByOrNull { it.stats.sum() }!!
+        val base = all.filter { it !== top } + top
         val wins = IntArray(SIZE)
         val sim = Random(7L + base.sumOf { it.dex })
-        val n = 300
+        val n = 200
         repeat(n) { wins[playAll(base, sim, false).champion]++ }
         val odds = DoubleArray(SIZE) { i ->
             val p = (wins[i] + 1.0) / (n + SIZE.toDouble())

@@ -1,3 +1,9 @@
+## 1.49.0
+- Torneo igual al del video: 63 participantes, Previa de 62 (31 combates) y el cabeza de serie entra directo al cuadro de 32; rondas Previa, 16avos, Octavos, Cuartos, Semis y Final
+- Enfrentamientos como tarjetas con degradado por tipos, VS, probabilidades al jugarse, «stat robada» y «ataque robado»
+- Panel «Quedan en pie» con la ronda, el resumen del último combate (probabilidad, stat y ataque robados, cómo ganó)
+- Pantalla de robo con movimientos en cuadrícula con su efecto, el chip con el robo volando al ganador y el aviso «ROBO ENORME»
+
 ## 1.48.0
 - Torneo: cada Pokémon empieza con una build de 4 movimientos y en cada turno usa el más útil contra su rival (potencia, tipo, STAB, efectividad y precisión; ahora también pueden fallar)
 - Al ganar roba la estadística que más le sirve a su estilo y un movimiento solo si le conviene (si no, no toma ninguno)
