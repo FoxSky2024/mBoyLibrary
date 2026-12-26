@@ -30,6 +30,8 @@ object Profile {
     /** IDs de hasta 3 juegos del escaparate, separados por coma. */
     val showcase = mutableStateOf("")
     val showGames = mutableStateOf(true)
+    /** Numero de Pokedex del Pokemon favorito del perfil (0 = ninguno). */
+    val favPoke = androidx.compose.runtime.mutableIntStateOf(0)
     val showTime = mutableStateOf(true)
     val acceptNotes = mutableStateOf(true)
     val notes = mutableStateListOf<ProfileNote>()
@@ -71,6 +73,7 @@ object Profile {
         showcase.value = p.getString("showcase", "") ?: ""
         platShowcase.value = p.getString("platShowcase", "") ?: ""
         showGames.value = p.getBoolean("showGames", true)
+        favPoke.intValue = p.getInt("favPoke", 0)
         showTime.value = p.getBoolean("showTime", true)
         acceptNotes.value = p.getBoolean("acceptNotes", true)
         unlocked.clear()
@@ -102,6 +105,7 @@ object Profile {
     fun setLocation(v: String) { location.value = v; edit { putString("location", v) } }
     fun setFrame(v: Int) { frame.intValue = v; edit { putInt("frame", v) } }
     fun setBanner(v: Int) { banner.intValue = v; edit { putInt("banner", v) } }
+    fun setFavPoke(v: Int) { favPoke.intValue = v; edit { putInt("favPoke", v) } }
     fun setShowGames(v: Boolean) { showGames.value = v; edit { putBoolean("showGames", v) } }
     fun setShowTime(v: Boolean) { showTime.value = v; edit { putBoolean("showTime", v) } }
     fun setAcceptNotes(v: Boolean) { acceptNotes.value = v; edit { putBoolean("acceptNotes", v) } }
