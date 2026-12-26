@@ -222,7 +222,8 @@ private fun TourneyShow(run: Tourney.Run, picks: Map<Int, Int>, onExit: () -> Un
     var abilPop by remember { mutableStateOf("") }
     var abilSide by remember { mutableIntStateOf(0) }
     var koSide by remember { mutableIntStateOf(-1) }
-    var stg by remember { mutableStateOf(IntArray(4)) }
+    var stg by remember { mutableStateOf(IntArray(10)) }
+    var pillLabel by remember { mutableStateOf("HABILIDAD") }
     var statTxt by remember { mutableStateOf("") }
     var statSide by remember { mutableIntStateOf(0) }
     var hitTick by remember { mutableIntStateOf(0) }
@@ -246,25 +247,31 @@ private fun TourneyShow(run: Tourney.Run, picks: Map<Int, Int>, onExit: () -> Un
         playing = true; mode = 2
         val r = Tourney.roundOf(cur)
         val d = run.rounds[r][cur - Tourney.ROUND_OFFSET[r]]
-        listRound = r; duel = d; revealed = false; popup = ""; popEff = ""; hitSide = -1; stA = 0; stB = 0; abilPop = ""; koSide = -1; stg = IntArray(4); statTxt = ""
+        listRound = r; duel = d; revealed = false; popup = ""; popEff = ""; hitSide = -1; stA = 0; stB = 0; abilPop = ""; koSide = -1; stg = IntArray(10); statTxt = ""; pillLabel = "HABILIDAD"
         scene = 1; w(2400)
         scene = 2; hpA = d.max0; hpB = d.max1
         fun fmt(s: String) = s.replace("{0}", nm(d.a)).replace("{1}", nm(d.b))
         suspend fun say(n: String) {
-            if (n.startsWith("@")) {
+            if (n.startsWith("@") || n.startsWith("#")) {
                 val side = n[1] - '0'
-                abilSide = side; abilPop = run.field[if (side == 0) d.a else d.b].abilityEs
+                abilSide = side
+                if (n[0] == '@') { pillLabel = "HABILIDAD"; abilPop = run.field[if (side == 0) d.a else d.b].abilityEs }
+                else { pillLabel = "OBJETO"; abilPop = (if (side == 0) d.iA else d.iB).ifEmpty { "Objeto" } }
                 msg = fmt(n.substringAfter('|')); w(1700); abilPop = ""
             } else { msg = fmt(n); w(1400) }
         }
         val abA = run.field[d.a].abilityEs; val abB = run.field[d.b].abilityEs
         msg = "¡${nm(d.b)}${if (abB.isNotEmpty()) " ($abB)" else ""} sale a la cancha!"; w(1100)
         msg = "¡${nm(d.a)}${if (abA.isNotEmpty()) " ($abA)" else ""} sale a la cancha!"; w(1100)
+        suspend fun stageFx(ns: IntArray) {
+            var bi = -1; var bd = 0
+            for (k in 0 until 10) { val dd = ns[k] - stg[k]; if (Math.abs(dd) > Math.abs(bd)) { bd = dd; bi = k } }
+            stg = ns
+            if (bi >= 0) { statSide = if (bi < 5) 0 else 1; statTxt = Tourney.STG_ES[bi % 5].uppercase() + (if (bd > 0) " ▲" else " ▼") + Math.abs(bd) }
+        }
         for (n in d.intro) {
             say(n)
-            if (n.contains("bajó el Ataque")) {
-                val t = 1 - (n[1] - '0'); statSide = t; statTxt = "ATAQUE ▼"; stg = d.introStg; w(1100); statTxt = ""
-            }
+            if (n.contains("bajó el Ataque")) { stageFx(d.introStg); w(1100); statTxt = "" }
         }
         for (h in d.hits) {
             val who = if (h.side == 0) d.a else d.b
@@ -273,18 +280,13 @@ private fun TourneyShow(run: Tourney.Run, picks: Map<Int, Int>, onExit: () -> Un
                 if (h.skip.isNotEmpty()) { msg = fmt(h.skip); w(900) }
                 hpA = h.hp0; hpB = h.hp1; stA = h.st0; stB = h.st1
                 if (h.skip.isNotEmpty()) w(700)
-                if (!stg.contentEquals(h.stg)) {
-                    val side = if (h.stg[1] != stg[1]) 0 else if (h.stg[3] != stg[3]) 1 else if (h.stg[0] != stg[0]) 0 else 1
-                    val up = (h.stg[1] > stg[1]) || (h.stg[3] > stg[3])
-                    stg = h.stg; statSide = side; statTxt = if (up) "VELOCIDAD ▲" else "ATAQUE ▼"
-                }
+                if (!stg.contentEquals(h.stg)) stageFx(h.stg)
                 for (n in h.notes) say(n)
                 if (statTxt.isNotEmpty()) { w(900); statTxt = "" }
                 continue
             }
             msg = "¡${nm(who)} usó ${h.move.name}!"; popup = ""; popEff = ""; w(650)
-            fxType = h.move.type; fxSide = h.side; fxTick++
-            w(760)
+            if (h.move.kind != "status") { fxType = h.move.type; fxSide = h.side; fxTick++; w(760) } else w(300)
             hitSide = h.side; hpA = h.hp0; hpB = h.hp1; stA = h.st0; stB = h.st1
             if (h.miss) { popup = ""; popEff = "¡Falló!" } else {
                 popup = if (h.dmg > 0) "${h.dmg}" else ""
@@ -292,8 +294,10 @@ private fun TourneyShow(run: Tourney.Run, picks: Map<Int, Int>, onExit: () -> Un
                 if (h.crit && h.eff in 0.6..1.9) popEff = "¡Golpe crítico!"
                 if (h.dmg > 0) hitTick++
             }
+            if (!stg.contentEquals(h.stg)) stageFx(h.stg)
             w(900)
             for (n in h.notes) say(n)
+            if (statTxt.isNotEmpty()) { w(700); statTxt = "" }
         }
         popup = ""; popEff = ""; hitSide = -1
         koSide = if (d.loser == d.a) 0 else 1
@@ -341,7 +345,7 @@ private fun TourneyShow(run: Tourney.Run, picks: Map<Int, Int>, onExit: () -> Un
                     if (d == null || scene == 0) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Pulsa «Continuar» para el siguiente combate", color = Color(0xFF9FB0D8), fontSize = 13.sp) }
                     else when (scene) {
                         1 -> VsScene(run, d, Tourney.ROUND_NAMES[Tourney.roundOf((cur).coerceAtMost(Tourney.TOTAL_MATCHES - 1))], revealed)
-                        2 -> BattleScene(run, d, hpA, hpB, stA, stB, stg, statTxt, statSide, abilPop, abilSide, koSide, msg, popup, popEff, hitSide, shake, fx, fxOn, fxType, fxSide)
+                        2 -> BattleScene(run, d, hpA, hpB, stA, stB, stg, statTxt, statSide, abilPop, pillLabel, abilSide, koSide, msg, popup, popEff, hitSide, shake, fx, fxOn, fxType, fxSide)
                         else -> StealScene(run, d)
                     }
                 }
@@ -388,6 +392,18 @@ private fun roundLabel(r: Int) = if (r == 0) "Ronda previa" else "Ronda de ${Tou
 
 private fun moveNote(m: Tourney.Move): String {
     val l = ArrayList<String>()
+    if (m.kind == "status") {
+        val s = m.sup
+        val ail = Regex("ail:(\\d)").find(s)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+        return when {
+            s.startsWith("heal:") -> "cura ${s.substringAfter(':')}% de PS"
+            s == "rest" -> "duerme y cura todo"
+            s.startsWith("w:") -> "cambia el clima"
+            ail > 0 -> "provoca " + listOf("", "quemadura", "parálisis", "veneno", "sueño", "congelación", "confusión")[ail]
+            s.startsWith("self:") -> "sube estadísticas"
+            else -> "baja estadísticas"
+        }
+    }
     when (m.kind) {
         "charge1", "charge2" -> l.add("2 turnos")
         "recharge" -> l.add("recarga después")
@@ -738,21 +754,23 @@ private fun VsScene(run: Tourney.Run, d: Tourney.Duel, roundName: String, reveal
 }
 
 @Composable
-private fun HpBox(name: String, types: List<String>, ability: String, status: Int, atkSt: Int, speSt: Int, hp: Int, max: Int, showNumbers: Boolean, modifier: Modifier) {
+private fun HpBox(name: String, types: List<String>, ability: String, status: Int, stages: IntArray, hp: Int, max: Int, showNumbers: Boolean, modifier: Modifier) {
     val shown by animateIntAsState(hp, tween(450), label = "hp")
     val f = (shown.toFloat() / max).coerceIn(0f, 1f)
     Column(modifier.width(150.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFFF7F7F2)).border(2.dp, Color(0xFF2C3550), RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 5.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(name, color = Color(0xFF1B2238), fontWeight = FontWeight.Black, fontSize = 13.sp, maxLines = 1, modifier = Modifier.weight(1f), overflow = TextOverflow.Ellipsis)
-            if (status > 0) {
-                val (lab, col) = when (status) { 1 -> "QUE" to Color(0xFFE8702A); 2 -> "PAR" to Color(0xFFD8B820); 3 -> "ENV" to Color(0xFFA040A0); 4 -> "DOR" to Color(0xFF7A8090); else -> "CON" to Color(0xFF58B8D8) }
+            if (status and 16 != 0) Text("CNF", color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Black, modifier = Modifier.padding(end = 3.dp).clip(RoundedCornerShape(3.dp)).background(Color(0xFFC060A8)).padding(horizontal = 3.dp))
+            if (status and 15 > 0) {
+                val (lab, col) = when (status and 15) { 1 -> "QUE" to Color(0xFFE8702A); 2 -> "PAR" to Color(0xFFD8B820); 3 -> "ENV" to Color(0xFFA040A0); 4 -> "DOR" to Color(0xFF7A8090); else -> "CON" to Color(0xFF58B8D8) }
                 Text(lab, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Black, modifier = Modifier.padding(end = 3.dp).clip(RoundedCornerShape(3.dp)).background(col).padding(horizontal = 3.dp))
             }
             types.forEach { Box(Modifier.padding(start = 3.dp).size(10.dp).clip(RoundedCornerShape(3.dp)).background(typeColor(it))) }
         }
-        if (atkSt != 0 || speSt != 0) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (atkSt != 0) Text("ATQ ${if (atkSt > 0) "▲" else "▼"}${kotlin.math.abs(atkSt)}", color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Black, modifier = Modifier.clip(RoundedCornerShape(3.dp)).background(if (atkSt > 0) Color(0xFF2E9E4F) else Color(0xFFC03A3A)).padding(horizontal = 3.dp))
-            if (speSt != 0) Text("VEL ${if (speSt > 0) "▲" else "▼"}${kotlin.math.abs(speSt)}", color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Black, modifier = Modifier.clip(RoundedCornerShape(3.dp)).background(if (speSt > 0) Color(0xFF2E9E4F) else Color(0xFFC03A3A)).padding(horizontal = 3.dp))
+        if (stages.any { it != 0 }) Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            val labs = listOf("ATQ", "DEF", "AE", "DE", "VEL")
+            stages.forEachIndexed { i, v -> if (v != 0) Text("${labs[i]}${if (v > 0) "▲" else "▼"}${Math.abs(v)}", color = Color.White, fontSize = 7.sp, fontWeight = FontWeight.Black,
+                modifier = Modifier.clip(RoundedCornerShape(3.dp)).background(if (v > 0) Color(0xFF2E9E4F) else Color(0xFFC03A3A)).padding(horizontal = 2.dp)) }
         }
         if (ability.isNotEmpty()) Text(ability, color = Color(0xFF5A6A8A), fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -768,7 +786,7 @@ private fun HpBox(name: String, types: List<String>, ability: String, status: In
 /** Combate en el estadio pixelado: público, césped, plataformas, cajas de PS, animación del ataque y barra de mensajes. */
 @Composable
 private fun BattleScene(
-    run: Tourney.Run, d: Tourney.Duel, hpA: Int, hpB: Int, stA: Int, stB: Int, stg: IntArray, statTxt: String, statSide: Int, abilPop: String, abilSide: Int, koSide: Int, msg: String, popup: String, popEff: String, hitSide: Int, shake: Animatable<Float, *>,
+    run: Tourney.Run, d: Tourney.Duel, hpA: Int, hpB: Int, stA: Int, stB: Int, stg: IntArray, statTxt: String, statSide: Int, abilPop: String, pillLabel: String, abilSide: Int, koSide: Int, msg: String, popup: String, popEff: String, hitSide: Int, shake: Animatable<Float, *>,
     fx: Animatable<Float, *>, fxOn: Boolean, fxType: String, fxSide: Int,
 ) {
     val a = run.field[d.a]; val b = run.field[d.b]
@@ -817,8 +835,8 @@ private fun BattleScene(
             val aPos = Offset(W * 0.27f, H * 0.60f); val bPos = Offset(W * 0.70f, H * 0.40f)
             drawMoveFx(fxType, fx.value, if (fxSide == 0) aPos else bPos, if (fxSide == 0) bPos else aPos)
         }
-        HpBox(Species.name(b.dex), b.types, b.abilityEs, stB, stg[2], stg[3], hpB, d.max1, false, Modifier.align(Alignment.TopStart).padding(8.dp))
-        HpBox(Species.name(a.dex), a.types, a.abilityEs, stA, stg[0], stg[1], hpA, d.max0, true, Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = h * 0.16f + 6.dp))
+        HpBox(Species.name(b.dex), b.types, b.abilityEs + (if (d.iB.isNotEmpty()) " · ${d.iB}" else ""), stB, stg.copyOfRange(5, 10), hpB, d.max1, false, Modifier.align(Alignment.TopStart).padding(8.dp))
+        HpBox(Species.name(a.dex), a.types, a.abilityEs + (if (d.iA.isNotEmpty()) " · ${d.iA}" else ""), stA, stg.copyOfRange(0, 5), hpA, d.max0, true, Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = h * 0.16f + 6.dp))
         if (popup.isNotEmpty() || popEff.isNotEmpty()) {
             val vx = if (hitSide == 0) w * 0.70f else w * 0.27f
             val vy = if (hitSide == 0) h * 0.30f else h * 0.50f
@@ -840,7 +858,7 @@ private fun BattleScene(
             (if (abilSide == 1) Modifier.align(Alignment.TopStart).padding(start = 8.dp, top = 62.dp) else Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = h * 0.16f + 74.dp))
                 .graphicsLayer { alpha = pk; scaleX = 0.7f + 0.3f * pk; scaleY = 0.7f + 0.3f * pk }
                 .clip(RoundedCornerShape(6.dp)).background(Brush.horizontalGradient(listOf(Color(0xFF1B1F3A), Color(0xFF4B2C7A)))).border(2.dp, Gold, RoundedCornerShape(6.dp)).padding(horizontal = 10.dp, vertical = 4.dp),
-        ) { Column { Text("HABILIDAD", color = Color(0xFFB9A8E8), fontSize = 8.sp, fontWeight = FontWeight.Bold); Text(abilPop.uppercase(), color = Gold, fontSize = 14.sp, fontWeight = FontWeight.Black) } }
+        ) { Column { Text(pillLabel, color = Color(0xFFB9A8E8), fontSize = 8.sp, fontWeight = FontWeight.Bold); Text(abilPop.uppercase(), color = Gold, fontSize = 14.sp, fontWeight = FontWeight.Black) } }
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(h * 0.14f).background(Color(0xFF263A63)).padding(horizontal = 14.dp), contentAlignment = Alignment.CenterStart) {
             Text(msg, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 2)
         }
@@ -873,7 +891,7 @@ private fun MoveTile(m: Tourney.Move, hot: Boolean, struck: Boolean, tag: String
             Text(m.name, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(if (tag != null) tag else moveNote(m), color = if (tag != null) Gold else Color(0xFF8FA0C8), fontSize = 8.sp, maxLines = 1, fontWeight = if (tag != null) FontWeight.Black else FontWeight.Normal)
         }
-        Text("${m.power}", color = Color(0xFFB4C0DC), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        Text(if (m.kind == "status") "—" else "${m.power}", color = Color(0xFFB4C0DC), fontSize = 11.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -966,9 +984,10 @@ private fun StealScene(run: Tourney.Run, d: Tourney.Duel) {
             Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(Panel).border(1.dp, Edge, RoundedCornerShape(10.dp)).padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("MOVIMIENTO ROBADO", color = Color(0xFF9FB0D8), fontSize = 8.sp, fontWeight = FontWeight.Black)
                 if (d.stolenMove != null) {
-                    Text("${d.stolenMove.name}  (${d.stolenMove.power})", color = Gold, fontSize = 14.sp, fontWeight = FontWeight.Black)
+                    Text("${d.stolenMove.name}  (${if (d.stolenMove.kind == "status") "apoyo" else d.stolenMove.power.toString()})", color = Gold, fontSize = 14.sp, fontWeight = FontWeight.Black)
                     Text("Sustituye a ${d.droppedMove?.name ?: "—"}", color = Color.White, fontSize = 11.sp)
                 } else Text("Ninguno le sirve, no toma ninguno", color = Color.White, fontSize = 12.sp)
+                if (d.stolenItem != null) Text("OBJETO ROBADO: ${d.stolenItem}" + (d.droppedItem?.let { " (sustituye a $it)" } ?: ""), color = Color(0xFF8FE0A0), fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }
             Column(Modifier.weight(1.3f).clip(RoundedCornerShape(10.dp)).background(Panel).border(1.dp, Edge, RoundedCornerShape(10.dp)).padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("CÓMO GANÓ", color = Color(0xFF9FB0D8), fontSize = 8.sp, fontWeight = FontWeight.Black)

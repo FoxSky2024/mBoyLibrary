@@ -1,3 +1,8 @@
+## 1.54.0
+- Torneo: movimientos de apoyo (hasta 2 por Pokémon): Danza Espada, Doble Filo..., bajadas de estadísticas (Gruñido, Pantallahumo), estados (Onda Trueno, Hipnosis, Tóxico, Fuego Fatuo), confusión, curación (Recuperación, Descanso) y clima (Danza Lluvia, Día Soleado, Tormenta de Arena, Granizo); granizo
+- Efectos de estadísticas de movimientos de daño (Psíquico, Sombra Vil, Sobreesfuerzo...) y etapas visibles (ATQ/DEF/AE/DE/VEL ▲▼)
+- Objetos equipados: Restos, Bayas, Cinta Elegida, Cinta Focus, Garra Rápida, Roca del Rey, Lente Alcance y los de potencia por tipo; el ganador puede robar el del rival si le sirve más, con aviso OBJETO al activarse
+
 ## 1.53.0
 - Perfil: Pokémon favorito (Editar > buscador por nombre o número) con su sprite animado oficial (Blanco/Negro; se baja una vez y queda guardado) en la pestaña General
 
