@@ -158,6 +158,7 @@ fun ProfileScreen(
                             LinearProgressIndicator(progress = { st.levelFrac }, modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape), color = p.accent)
                         }
                     }
+                    if (Profile.favPoke.intValue > 0) item { FavPokeCard() }
                     item { Panel { RankCard(st, all) } }
                     item {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -284,6 +285,7 @@ fun ProfileScreen(
                     }
                 }
                 else -> {
+                    item { FavPokePicker() }
                     item {
                         Panel {
                             Text("BANNER · tamaño y posición", color = p.dim, fontSize = 11.sp, fontWeight = FontWeight.Bold)

@@ -1,3 +1,6 @@
+## 1.53.0
+- Perfil: Pokémon favorito (Editar > buscador por nombre o número) con su sprite animado oficial (Blanco/Negro; se baja una vez y queda guardado) en la pestaña General
+
 ## 1.52.0
 - Rangos: nuevo sistema (Novato, Bronce, Plata, Oro, Platino, Diamante, Maestro, Leyenda; con divisiones III-II-I) en el perfil. Suma el nivel del emulador y los logros cumplidos según su dificultad (común 10 … legendario 100, platino 150)
 - Disco de la música otra vez asomando por el borde derecho (también con la segunda pantalla activa), con la imagen que se desvanece hacia la izquierda; se quita el disco de la esquina del reproductor

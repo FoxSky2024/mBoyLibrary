@@ -105,6 +105,7 @@ fun profileSnapshot(all: List<Game>, st: ProfileStats): JSONObject {
     j.put("f", Profile.frame.intValue)
     j.put("r", Profile.banner.intValue)
     j.put("lv", st.level)
+    if (Profile.favPoke.intValue > 0) j.put("fp", Profile.favPoke.intValue)
     j.put("g", st.games)
     j.put("nt", if (Profile.acceptNotes.value) 1 else 0)
     j.put("bd", JSONArray(st.badges.map { it.id }))
